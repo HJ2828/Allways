@@ -24,7 +24,7 @@ const BASELINE_DAYS_BEFORE = 5;
 export const todayWalk = {
   date: DEMO_TODAY,
   comparison: {
-    message: '오늘은 평소 이맘때보다 많이 걸었어요',
+    message: '오늘은 평소보다 많이 걸었어요',
     baselineDate: addDays(DEMO_TODAY, -BASELINE_DAYS_BEFORE),
   },
   walkMinutes: 42,
@@ -50,7 +50,7 @@ export const todayWalk = {
   },
   // 실험 지표 (Figma S-03a "두 발의 착지 각도": 12.0° / 14.4°, 차이 2.4°)
   landingAngle: { leftDeg: 12.0, rightDeg: 14.4 },
-  // Figma 상단 바 "방금 전"이 되도록 앱을 연 시각의 20초 전으로 둡니다.
+  // 시연의 마지막 기록 시각을 앱을 연 시각의 20초 전으로 둡니다.
   lastRecordedAt: new Date(Date.now() - 20 * 1000).toISOString(),
 };
 
@@ -62,14 +62,22 @@ export const analysisProgress = {
   requiredSteps: 20,
 };
 
-// 이번 주 (DEMO_TODAY가 목요일): 월~수 걸은 날, 목 오늘, 금~일 아직 안 온 날
-const MONDAY = addDays(DEMO_TODAY, -3);
-
+// 오늘까지 최근 7일. Figma 시연에서는 금요일, 토요일, 오늘에 기록이 있습니다.
 /** @type {WeekDay[]} */
-export const weekWalks = [true, true, true, true, false, false, false].map(
+export const weekWalks = [true, true, false, false, false, false, true].map(
   (walked, i) => ({
-    date: addDays(MONDAY, i),
+    date: addDays(DEMO_TODAY, i - 6),
     walked,
-    isToday: i === 3,
+    isToday: i === 6,
   }),
 );
+
+// Figma S-03a 홈 - 기록 없음. 과거 기록은 남고 오늘 활동만 비어 있습니다.
+export const emptyWalkHome = {
+  date: DEMO_TODAY,
+  minutesByTwoHours: Array(12).fill(0),
+  week: weekWalks.map((day) => ({
+    ...day,
+    walked: day.isToday ? false : day.walked,
+  })),
+};

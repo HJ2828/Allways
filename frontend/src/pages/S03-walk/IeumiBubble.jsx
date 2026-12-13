@@ -8,7 +8,7 @@ function IeumiBubble({ message, caption }) {
     <div className={styles.wrap}>
       <div className={styles.bubble}>
         <p className={styles.message}>{message}</p>
-        <p className={styles.caption}>{caption}</p>
+        {caption && <p className={styles.caption}>{caption}</p>}
       </div>
       <img className={styles.tail} src={tail} alt="" aria-hidden="true" />
     </div>

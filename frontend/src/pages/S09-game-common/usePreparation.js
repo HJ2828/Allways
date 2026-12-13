@@ -15,8 +15,8 @@ export function usePreparation(step, onSuccess) {
   useEffect(() => {
     if (
       step === 3 &&
-      measurement.status === 'active' &&
-      getBeat(measurement.elapsed).canHit &&
+      ['active', 'success'].includes(measurement.status) &&
+      getBeat(measurement.elapsed).cueDue &&
       cueCycle.current !== measurement.cycle
     ) {
       cueCycle.current = measurement.cycle;
@@ -34,7 +34,20 @@ export function usePreparation(step, onSuccess) {
   useEffect(() => {
     if (measurement.status === 'success') {
       const timer = setTimeout(() => latest.current(), 400);
-      return () => clearTimeout(timer);
+      // 마지막 입력이 도달 직전이어도 원·소리가 도달 시점까지 이어집니다.
+      const visualTimer =
+        step === 3
+          ? setInterval(() => {
+              setMeasurement((s) => ({
+                ...s,
+                elapsed: performance.now() - s.started,
+              }));
+            }, 25)
+          : null;
+      return () => {
+        clearTimeout(timer);
+        if (visualTimer !== null) clearInterval(visualTimer);
+      };
     }
     const timer = setInterval(
       () =>
@@ -42,6 +55,6 @@ export function usePreparation(step, onSuccess) {
       25,
     );
     return () => clearInterval(timer);
-  }, [measurement.status]);
+  }, [measurement.status, step]);
   return measurement;
 }

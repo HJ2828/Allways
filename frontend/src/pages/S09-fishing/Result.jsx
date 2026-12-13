@@ -3,7 +3,6 @@ import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
-import InsoleIndicator from '../../components/InsoleIndicator.jsx';
 import resultGlow from '../../assets/fishing/result-glow.svg';
 import { largeFishArt } from './fishArt.js';
 import styles from './Result.module.css';
@@ -15,7 +14,7 @@ import styles from './Result.module.css';
 function Result({ catches, onAgain, onCollection }) {
   return (
     <HeroGradient variant="morning-light">
-      <AppBar title="게임" right={<InsoleIndicator time="방금 전" />} />
+      <AppBar title="게임" />
       <main className={styles.content}>
         <div className={styles.hero} aria-hidden="true">
           <img className={styles.glow} src={resultGlow} alt="" />

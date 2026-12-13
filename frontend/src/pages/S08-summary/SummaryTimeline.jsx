@@ -2,16 +2,24 @@ import daylightArc from '../../assets/jiwonmarch-design/s08/daylight-arc.svg?raw
 import { useInView } from './useInView.js';
 import styles from './SummaryPage.module.css';
 
-const PERIODS = [
-  { label: '아침', minutes: 12 },
-  { label: '낮', minutes: 12 },
-  { label: '저녁', minutes: 18 },
-];
-
 function SummaryTimeline({ minutesByTwoHours }) {
   const [timelineRef, visible] = useInView(0.35);
 
   const max = Math.max(...minutesByTwoHours, 1);
+  const periods = [
+    {
+      label: '아침',
+      minutes: minutesByTwoHours.slice(0, 6).reduce((a, b) => a + b, 0),
+    },
+    {
+      label: '낮',
+      minutes: minutesByTwoHours.slice(6, 9).reduce((a, b) => a + b, 0),
+    },
+    {
+      label: '저녁',
+      minutes: minutesByTwoHours.slice(9).reduce((a, b) => a + b, 0),
+    },
+  ];
   const ariaDescription = minutesByTwoHours
     .map((minutes, index) =>
       minutes ? `${index * 2}시부터 ${minutes}분` : null,
@@ -32,7 +40,7 @@ function SummaryTimeline({ minutesByTwoHours }) {
           dangerouslySetInnerHTML={{ __html: daylightArc }}
         />
         <div className={styles.periods}>
-          {PERIODS.map((period) => (
+          {periods.map((period) => (
             <div key={period.label}>
               <span>{period.label}</span>
               <strong>{period.minutes}분</strong>
@@ -57,7 +65,11 @@ function SummaryTimeline({ minutesByTwoHours }) {
           />
         ))}
       </div>
-      <p className={styles.timelineCaption}>2시간 단위 걷기 시간 · 시연 예시</p>
+      <div className={styles.hourLabels} aria-hidden="true">
+        {['00', '06', '12', '18', '24'].map((hour) => (
+          <span key={hour}>{hour}</span>
+        ))}
+      </div>
     </section>
   );
 }

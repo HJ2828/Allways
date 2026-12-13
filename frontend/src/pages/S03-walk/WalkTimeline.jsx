@@ -17,7 +17,7 @@ function describe(minutesByTwoHours) {
 
 // 오늘 걸었던 순간 (Figma "Activity Timeline · 시연 예시")
 // minutesByTwoHours: 2시간 단위 걷기 시간(분) 12칸. 걸은 칸은 초록 막대, 안 걸은 칸은 낮은 회색 막대.
-function WalkTimeline({ minutesByTwoHours }) {
+function WalkTimeline({ minutesByTwoHours, showCaption = true }) {
   const max = Math.max(...minutesByTwoHours, 1);
 
   // 그래프가 화면에 들어오면 막대가 왼쪽부터 차례로 아래에서 솟아오릅니다.
@@ -56,7 +56,7 @@ function WalkTimeline({ minutesByTwoHours }) {
           ))}
         </div>
       </div>
-      <p className={styles.caption}>2시간 단위 걷기 시간</p>
+      {showCaption && <p className={styles.caption}>2시간 단위 걷기 시간</p>}
     </div>
   );
 }

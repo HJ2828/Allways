@@ -7,7 +7,6 @@ import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
-import InsoleIndicator from '../../components/InsoleIndicator.jsx';
 import SettingsRow from '../../components/SettingsRow.jsx';
 import { useScreenState } from '../../hooks/useScreenState.js';
 import styles from './FamilyPage.module.css';
@@ -160,7 +159,6 @@ function FamilyShareView() {
     <HeroGradient variant="morning-light">
       <AppBar
         title="가족과 나누기"
-        right={<InsoleIndicator time="방금 전" />}
       />
       <main className={styles.content} data-state="default">
         {settings && (

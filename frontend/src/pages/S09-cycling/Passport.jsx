@@ -4,7 +4,6 @@ import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
-import InsoleIndicator from '../../components/InsoleIndicator.jsx';
 import styles from './Passport.module.css';
 
 // 도장 하나가 찍히는 간격, 첫 도장까지
@@ -97,7 +96,7 @@ function Passport({
 
   return (
     <HeroGradient variant="morning-light">
-      <AppBar title="게임" right={<InsoleIndicator time="방금 전" />} />
+      <AppBar title="게임" />
       <main ref={mainRef} className={styles.content}>
         <h1 className={styles.title}>오늘의 자전거 여행</h1>
 

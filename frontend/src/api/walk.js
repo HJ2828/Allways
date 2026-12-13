@@ -1,4 +1,9 @@
-import { analysisProgress, todayWalk, weekWalks } from '../mocks/walk.js';
+import {
+  analysisProgress,
+  emptyWalkHome,
+  todayWalk,
+  weekWalks,
+} from '../mocks/walk.js';
 import { respond } from './respond.js';
 
 const CLEARED_KEY = 'allways.demo.walk-records-cleared';
@@ -18,18 +23,29 @@ export function areWalkRecordsCleared() {
 
 /**
  * 오늘의 걸음 기록
- * @returns {Promise<import('./types.js').WalkRecord>}
+ * @returns {Promise<import('./types.js').WalkRecord | null>}
  */
 export function getTodayWalk() {
   return respond(areWalkRecordsCleared() ? null : todayWalk);
 }
 
 /**
- * 이번 주(월~일) 요일별 걸은 날
+ * 오늘을 포함한 최근 7일의 걸음 기록 여부
  * @returns {Promise<import('./types.js').WeekDay[]>}
  */
 export function getWeekWalks() {
   return respond(areWalkRecordsCleared() ? [] : weekWalks);
+}
+
+// 오늘 기록이 없는 홈의 표시 데이터. 전체 삭제 시 과거 7일도 비웁니다.
+export function getEmptyWalkHome() {
+  return respond({
+    ...emptyWalkHome,
+    week: emptyWalkHome.week.map((day) => ({
+      ...day,
+      walked: areWalkRecordsCleared() ? false : day.walked,
+    })),
+  });
 }
 
 /**

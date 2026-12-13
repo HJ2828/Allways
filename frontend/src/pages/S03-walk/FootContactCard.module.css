@@ -14,6 +14,20 @@
   margin: 0;
 }
 
+.live {
+  padding-block: var(--spacing-2xl);
+  gap: var(--spacing-lg);
+  background: color-mix(in srgb, var(--color-bg-surface) 60%, transparent);
+}
+
+.live .circle:not(.touching) {
+  background: var(--color-bg-brand);
+}
+
+.live .leftContact .circle {
+  background: var(--color-status-good-subtle);
+}
+
 .title {
   font-size: var(--font-subtitle-size);
   font-weight: var(--font-weight-semibold);

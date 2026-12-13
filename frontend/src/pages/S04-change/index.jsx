@@ -4,7 +4,6 @@ import { getChangeDetail, getChangeOverview } from '../../api/index.js';
 import ScreenPlaceholder from '../../app/ScreenPlaceholder.jsx';
 import AppBar from '../../components/AppBar.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
-import InsoleIndicator from '../../components/InsoleIndicator.jsx';
 import { ROUTES } from '../../app/routes.js';
 import { useScreenState } from '../../hooks/useScreenState.js';
 import ChangedView from './ChangedView.jsx';
@@ -15,6 +14,7 @@ import DetailView from './DetailView.jsx';
 import EmptyView from './EmptyView.jsx';
 import SimilarView from './SimilarView.jsx';
 import styles from './ChangePage.module.css';
+import AnalysisPage from './AnalysisPage.jsx';
 
 // S-04 변화. 화면 흐름도(v2.5) 순서대로 상태를 하나씩 만듭니다.
 // 지금 있는 상태: default(S-04a 첫 화면, 비교할 날이 없으면 S-04b), S-04a(변화 안내 전체), S-04b(비교할 날 없음),
@@ -103,7 +103,6 @@ function ChangePage() {
       <HeroGradient variant="morning-light">
         <AppBar
           title={isDetail ? '세부 분석' : '변화'}
-          right={<InsoleIndicator time="방금 전" />}
         />
         <main className={styles.content} data-state={state}>
           {/* S-04b(비교할 날 없음)는 비교하는 날이 없어 "…과 비교" 줄도 없습니다 */}
@@ -145,4 +144,11 @@ function ChangePage() {
   );
 }
 
-export default ChangePage;
+export default function ChangeRoute() {
+  const state = useScreenState();
+  return ['default', 'S-04a', 'S-04d', 'date-picker'].includes(state) ? (
+    <AnalysisPage />
+  ) : (
+    <ChangePage />
+  );
+}

@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import BottomNav from '../components/BottomNav.jsx';
-import { getNavBadges } from '../api/index.js';
 import { ROUTES_WITH_BOTTOM_NAV } from './routes.js';
 import styles from './AppLayout.module.css';
 
@@ -9,23 +7,6 @@ import styles from './AppLayout.module.css';
 function AppLayout() {
   const { pathname } = useLocation();
   const hasBottomNav = ROUTES_WITH_BOTTOM_NAV.includes(pathname);
-  const [changeBadge, setChangeBadge] = useState(0);
-
-  // 변화 탭 배지 숫자. 못 받아 오면 배지를 숨긴 채로 둡니다 (탭 이동에는 지장 없음).
-  useEffect(() => {
-    let active = true;
-    getNavBadges()
-      .then((badges) => {
-        if (active) setChangeBadge(badges.change);
-      })
-      .catch((error) => {
-        if (import.meta.env.DEV)
-          console.warn('[AppLayout] 배지 숫자를 받지 못했어요', error);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   return (
     <div className={styles.backdrop}>
@@ -36,7 +17,7 @@ function AppLayout() {
       >
         <Outlet />
       </div>
-      {hasBottomNav && <BottomNav badgeCount={changeBadge} />}
+      {hasBottomNav && <BottomNav />}
     </div>
   );
 }

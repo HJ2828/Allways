@@ -7,6 +7,76 @@
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap");
 
 :root {
+  --rhythm-compare-wheel-height: 84px;
+  --rhythm-compare-wheel-width: 120px;
+  --rhythm-compare-feet-width: 122px;
+  --rhythm-compare-foot-width: 40px;
+  --rhythm-compare-foot-height: 109.4px;
+  --rhythm-compare-card-radius: 17px;
+  --rhythm-compare-button-height: 27px;
+  --color-rhythm-compare-green: #245e49;
+  --color-rhythm-compare-selected: #edf4ed;
+  --color-rhythm-compare-muted: #f5f5f1;
+  --device-reconnect-top: 62px;
+  --device-reconnect-title-gap: 9px;
+  --device-reconnect-card-gap: 33px;
+  --device-reconnect-card-height: 156px;
+  --device-reconnect-name-line: 23px;
+  --device-reconnect-detail-line: 18px;
+  --analysis-sheet-duration: 300ms;
+  --analysis-hour-bar-width: 7px;
+  --analysis-hour-empty-height: 3px;
+  --analysis-example-size: 9px;
+  --analysis-header-padding: 10px;
+  --analysis-header-radius: 20px;
+  --analysis-date-radius: 6px;
+  --analysis-date-height: 38px;
+  --analysis-tail-height: 26px;
+  --analysis-activity-height: 51px;
+  --analysis-option-height: 76px;
+  --analysis-check-dot: 10px;
+  --gradient-furon-soft:
+    radial-gradient(58.8% 58.8% at 50% 100%, rgba(240,235,250,0.95) 0%, rgba(240,235,250,0.52) 45%, rgba(240,235,250,0) 100%),
+    radial-gradient(54.3% 54.3% at 7% 17%, rgba(228,211,245,0.95) 0%, rgba(228,211,245,0.52) 45%, rgba(228,211,245,0) 100%),
+    radial-gradient(58.1% 58.1% at 76% 19%, rgba(248,208,224,0.95) 0%, rgba(248,208,224,0.52) 45%, rgba(248,208,224,0) 100%),
+    linear-gradient(180deg, #f0ebfa 0%, #f6f5f0 100%);
+  --report-dial-width: 98px;
+  --report-dial-height: 180px;
+  --report-dial-row-height: 36px;
+  --report-dial-selection-height: 40px;
+  --report-dial-foot-width: 57px;
+  --report-dial-foot-height: 156px;
+  --report-dial-seconds-size: 19px;
+  --report-dial-button-height: 34px;
+  --color-report-dial-selection: #e5ece2;
+  --color-calibration-foot-base: #d5eae5;
+  --color-calibration-heat-center: #c51545;
+  --color-calibration-heat-warm: #ffca32;
+  --color-calibration-heat-middle: #a1cb74;
+  --color-calibration-heat-cool: #56b6bc;
+  --calibration-screen-height: 780px;
+  --calibration-title-size: 32px;
+  --calibration-title-line: 40px;
+  --calibration-start-title-line: 54px;
+  --calibration-content-top: 40px;
+  --calibration-slider-track-height: 8px;
+  --calibration-slider-thumb-size: 18px;
+  --calibration-heatmap-width: 256px;
+  --report-ratio-height: 10px;
+  --report-rhythm-width: 140px;
+  --report-rhythm-height: 266px;
+  --report-rhythm-row-height: 22px;
+  --report-tooltip-width: 166px;
+  --report-hero-height: 570px;
+  --report-hourly-width: 288px;
+  --report-hourly-height: 420px;
+  --report-hourly-time-width: 48px;
+  --report-hourly-bar-height: 10px;
+  --report-rhythm-cycle: 1.2s;
+  --report-tooltip-tail-width: 18px;
+  --report-tooltip-tail-height: 10px;
+  --report-hourly-axis-font-size: 10px;
+  --report-hourly-time-font-size: 11px;
   --device-sensor-row-gap: 6px;
   --device-sensor-map-width: 88px;
   --device-sensor-map-height: 98px;

@@ -1,0 +1,230 @@
+.comparison {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--spacing-sm);
+}
+
+.comparison h4 {
+  font-size: var(--font-body-lg-size);
+  line-height: var(--font-body-line);
+}
+
+.comparison .description {
+  margin-top: var(--spacing-xs);
+  color: var(--color-text-secondary);
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-caption-line);
+}
+
+.wheel {
+  --report-dial-height: var(--rhythm-compare-wheel-height);
+  --report-dial-row-height: var(--font-subtitle-line);
+  --report-dial-selection-height: var(--report-dial-button-height);
+  --font-subtitle-size: var(--font-body-lg-size);
+  width: var(--rhythm-compare-wheel-width);
+  margin: var(--spacing-xs) auto;
+}
+
+.dates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--spacing-sm);
+}
+
+.comparison .dateCard[data-series] {
+  --date-accent: var(--color-rhythm-compare-green);
+  --date-surface: var(--color-rhythm-compare-selected);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: auto;
+  gap: 0;
+  min-width: 0;
+  padding: var(--spacing-sm) var(--spacing-xs);
+  border: 2px solid var(--color-border-default);
+  border-radius: var(--rhythm-compare-card-radius);
+  color: var(--color-text-tertiary);
+  background: var(--color-rhythm-compare-muted);
+  cursor: pointer;
+}
+
+.dateCard:focus-visible {
+  outline: 2px solid var(--date-accent);
+  outline-offset: var(--spacing-2xs);
+}
+
+.dateCard:disabled { cursor: not-allowed; }
+
+.comparison .dateCard[data-series='1'] {
+  --date-accent: var(--color-text-brand);
+  --date-surface: var(--color-bg-brand-subtle);
+}
+
+.comparison .dateCard[data-selected='true'] {
+  border-color: var(--date-accent);
+  background: var(--date-surface);
+  color: var(--date-accent);
+}
+
+.date {
+  font-size: var(--font-body-md-size);
+  line-height: var(--font-label-line);
+}
+
+.status {
+  font-size: var(--font-micro-size);
+  line-height: var(--font-overline-line);
+}
+
+.feet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: 100%;
+  max-width: var(--rhythm-compare-feet-width);
+  margin-top: var(--spacing-2xs);
+}
+
+.footColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.foot {
+  display: block;
+  position: relative;
+  width: var(--rhythm-compare-foot-width);
+  height: var(--rhythm-compare-foot-height);
+}
+
+.foot img {
+  display: block;
+}
+
+.dateCard:not([data-selected='true']) .foot img {
+  filter: grayscale(1);
+}
+
+.footColor {
+  position: absolute;
+  inset: 0;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  background: var(--date-accent);
+  opacity: 0;
+}
+
+.foot[data-lit='true'] .footColor {
+  opacity: 1;
+}
+
+.footLabel {
+  color: var(--color-text-secondary);
+  font-size: var(--font-micro-size);
+  line-height: var(--font-overline-line);
+}
+
+.value {
+  font-size: var(--font-body-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--font-label-line);
+}
+
+.beatLine {
+  position: relative;
+  display: block;
+  height: var(--spacing-lg);
+  width: calc(100% - var(--spacing-xs));
+  margin-top: var(--spacing-xs);
+}
+
+.beatLine::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--color-border-strong);
+}
+
+.beatLine i {
+  position: absolute;
+  top: 50%;
+  width: var(--spacing-xs);
+  height: var(--spacing-xs);
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  opacity: 0.35;
+  transform: translate(-50%, -50%);
+}
+
+.beatLine i[data-passed='true'] {
+  background: var(--date-accent);
+  opacity: 0.7;
+}
+.beatLine i[data-active='true'] {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.5);
+}
+
+.interval {
+  margin-top: var(--spacing-xs);
+  color: var(--color-text-secondary);
+  font-size: var(--font-micro-size);
+  line-height: var(--font-caption-line);
+}
+
+.dateCard .playButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--rhythm-compare-button-height);
+  margin-top: var(--spacing-xs);
+  padding: 0 var(--spacing-xs);
+  gap: var(--spacing-xs);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-disabled);
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-caption-line);
+}
+
+.dateCard[data-selected='true']:not(:disabled) .playButton {
+  color: var(--color-text-on-dark);
+  background: var(--date-accent);
+}
+
+.dateCard:disabled .playButton {
+  opacity: 0.5;
+}
+
+.icon {
+  display: block;
+  width: var(--spacing-md);
+  height: var(--spacing-md);
+  flex: none;
+}
+
+.timeScale {
+  display: flex;
+  justify-content: space-between;
+  padding-top: var(--spacing-sm);
+  margin-top: var(--spacing-sm);
+  border-top: 1px solid var(--color-border-default);
+  color: var(--color-text-secondary);
+  font-size: var(--font-micro-size);
+  line-height: var(--font-overline-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dateCard[data-playing='true'] .footColor {
+    opacity: 1;
+  }
+  .dateCard[data-playing='true'] .beatLine i {
+    opacity: 0.7;
+    background: var(--date-accent);
+    transform: translate(-50%, -50%);
+  }
+}

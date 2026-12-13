@@ -1,8 +1,18 @@
 import InsoleC4 from './InsoleC4.jsx';
+import SensitivityHeatmap from './SensitivityHeatmap.jsx';
 import { INSOLE_SENSORS } from './insoleStates.js';
 import outlineLeft from '../assets/insole/outline-left.svg?raw';
 import outlineRight from '../assets/insole/outline-right.svg?raw';
 import styles from './InsoleMap.module.css';
+import sensitivityLow from '../assets/calibration/sensitivity-low.png';
+import sensitivityNormal from '../assets/calibration/sensitivity-normal.png';
+import sensitivityHigh from '../assets/calibration/sensitivity-high.png';
+
+const SENSITIVITY_IMAGE = {
+  low: sensitivityLow,
+  normal: sensitivityNormal,
+  high: sensitivityHigh,
+};
 
 const FEET = [
   { side: 'left', label: '왼발' },
@@ -35,8 +45,16 @@ const LEVELS = [1, 2, 3, 4, 5];
 
 // 기기 센서용 작은 윤곽 그림의 좌표. 압력 지도와 별도로 관리합니다.
 const STATUS_POSITION = {
-  left: [{ left: 70, top: 24 }, { left: 30, top: 37 }, { left: 47, top: 74 }],
-  right: [{ left: 30, top: 24 }, { left: 70, top: 37 }, { left: 53, top: 74 }],
+  left: [
+    { left: 70, top: 24 },
+    { left: 30, top: 37 },
+    { left: 47, top: 74 },
+  ],
+  right: [
+    { left: 30, top: 24 },
+    { left: 70, top: 37 },
+    { left: 53, top: 74 },
+  ],
 };
 
 // 강도 1~5만 받습니다. 값이 없거나 범위 밖이면 null(회색 원)로 둡니다.
@@ -103,11 +121,31 @@ function InsoleMap({
   state = 'walking',
   pressure,
   sensorStatus,
+  sensitivity,
+  sensitivityValue,
   showLabels = true,
   legend = true,
   className,
 }) {
   const extra = className ? ` ${className}` : '';
+
+  if (Number.isFinite(sensitivityValue)) {
+    return (
+      <SensitivityHeatmap value={sensitivityValue} className={className} />
+    );
+  }
+
+  if (Object.hasOwn(SENSITIVITY_IMAGE, sensitivity)) {
+    return (
+      <img
+        className={className}
+        src={SENSITIVITY_IMAGE[sensitivity]}
+        width="256"
+        height="237"
+        alt="감도에 따른 반응 예시"
+      />
+    );
+  }
 
   if (sensorStatus) {
     return (

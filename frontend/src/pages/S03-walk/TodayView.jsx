@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
 import Button from '../../components/Button.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
@@ -20,18 +20,27 @@ import {
 import { scrollBehavior } from './scroll.js';
 import styles from './WalkPage.module.css';
 
-// 기본 상태 (Figma "S-03 · 오늘의 걸음")와 실험 지표 펼침 (Figma "S-03a · 실험 지표 펼침")
+// 상세 기록 및 실험 지표 펼침 (Figma "S-03a · 실험 지표 펼침")
 // 접힌 "실험 지표" 카드를 누르면 ?state=experimental 로 바뀌고, 펼친 카드의 머리줄을 누르면 다시 접힙니다.
 // data: { today: WalkRecord, week: WeekDay[], device: DeviceStatus }
 // experimental: 실험 지표를 펼쳐 보여줄지
 function TodayView({ data, experimental = false }) {
   const { today, week, device } = data;
   const recordRef = useRef(null);
+  const measurementRef = useRef(null);
+  const { hash } = useLocation();
   const [, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (hash !== '#measurement') return;
+    const measurement = measurementRef.current;
+    measurement?.focus({ preventScroll: true });
+    measurement?.scrollIntoView({ block: 'start' });
+  }, [hash]);
 
   // 펼치고 접어도 스크롤 위치는 그대로 둡니다.
   const setExperimental = (open) => {
-    setSearchParams(open ? { state: 'experimental' } : {}, {
+    setSearchParams({ state: open ? 'experimental' : 'details' }, {
       replace: true,
       preventScrollReset: true,
     });
@@ -124,8 +133,16 @@ function TodayView({ data, experimental = false }) {
         {/* Figma의 "보행 지표 상세 화면" 버튼은 갈 화면(S-03-D01)이 없어 숨깁니다. */}
 
         {/* 측정 기록 */}
-        <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>측정 기록</h2>
+        <section
+          id="measurement"
+          ref={measurementRef}
+          className={styles.section}
+          tabIndex={-1}
+          aria-labelledby="measurement-title"
+        >
+          <h2 id="measurement-title" className={styles.sectionTitle}>
+            측정 기록
+          </h2>
           <p className={styles.measureLead}>
             인솔이 측정한 발의 눌림과 착지 기록이에요.
           </p>
