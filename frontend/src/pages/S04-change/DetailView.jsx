@@ -4,6 +4,11 @@ import { ROUTES } from '../../app/routes.js';
 import Card from '../../components/Card.jsx';
 import StatusChip from './StatusChip.jsx';
 import styles from './ChangePage.module.css';
+import FillTrack from './FillTrack.jsx';
+import { useInView } from './useInView.js';
+
+// 아래쪽 160px 안에 들어와야 움직임이 시작됩니다 (FillTrack과 같은 기준)
+const HIDDEN_BOTTOM = '0px 0px -160px 0px';
 
 // S-04c 세부 분석 (P1): 이전 날과 이후 날(오늘)의 지표를 자세히 견줍니다.
 // 디딘 신호·리듬 물결은 Figma에 "설명용 그림"이라고 적혀 있어, 값에서 막대·파동 길이만 따오고 모양은 그림으로 그립니다.
@@ -66,12 +71,11 @@ function Bar({ label, value, max, valueLabel, tone }) {
   return (
     <div className={styles.footBarRow}>
       <span className={styles.footLabel}>{label}</span>
-      <div className={styles.barTrack} aria-hidden="true">
-        <span
-          className={`${styles.barFill} ${styles[tone]}`}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
+      <FillTrack
+        percent={percent}
+        fillClassName={styles[tone]}
+        aria-hidden="true"
+      />
       <span className={styles.footSteps}>{valueLabel}</span>
     </div>
   );
@@ -194,9 +198,11 @@ function wavePath(intervalSec) {
 
 function RhythmWave({ beforeSec, afterSec, beforeName, afterName }) {
   const step = afterSec * WAVE_PX_PER_SEC;
+  const [ref, shown] = useInView(0.6, HIDDEN_BOTTOM);
   return (
     <svg
-      className={styles.wave}
+      ref={ref}
+      className={`${styles.wave} ${shown ? styles.waveShown : ''}`}
       viewBox="0 0 288 92"
       role="img"
       aria-label={`걸음 리듬 물결: 실선 ${afterName}, 점선 ${beforeName}`}
@@ -272,6 +278,23 @@ function RhythmCard({ data, before, after }) {
   );
 }
 
+// 뒤꿈치(붉은색)는 왼쪽에서, 그 외(초록)는 오른쪽에서 차올라 가운데에서 만납니다 (S-03 먼저 닿는 곳과 같은 움직임)
+function SplitBar({ heel }) {
+  const [ref, shown] = useInView(1, HIDDEN_BOTTOM);
+  return (
+    <div ref={ref} className={styles.splitBar} aria-hidden="true">
+      <span
+        className={styles.splitHeel}
+        style={{ width: shown ? `${heel}%` : 0 }}
+      />
+      <span
+        className={styles.splitOther}
+        style={{ width: shown ? `${100 - heel}%` : 0 }}
+      />
+    </div>
+  );
+}
+
 function FirstContactCard({ data, before, after }) {
   return (
     <Card className={styles.detailCard}>
@@ -285,13 +308,7 @@ function FirstContactCard({ data, before, after }) {
             name={day.name}
             value={`뒤꿈치 ${heel}% · 그 외 ${100 - heel}%`}
           />
-          <div className={styles.splitBar} aria-hidden="true">
-            <span className={styles.splitHeel} style={{ flexGrow: heel }} />
-            <span
-              className={styles.splitOther}
-              style={{ flexGrow: 100 - heel }}
-            />
-          </div>
+          <SplitBar heel={heel} />
         </Fragment>
       ))}
     </Card>

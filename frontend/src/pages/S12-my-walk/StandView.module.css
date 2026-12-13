@@ -44,14 +44,19 @@
 
 /* 이음이: 자리는 Figma처럼 104×193, 그림(193 정사각형)은 잘리지 않게 좌우로 넘치게 둠 */
 .character {
-  display: flex;
+  display: grid;
   justify-content: center;
   width: 104px;
   height: 193px;
 }
 
-.character > * {
-  flex: none;
+.motionLayer {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.activeMotion {
+  visibility: visible;
 }
 
 /* 깔창 · 눌려야 하는 곳 (Figma 203×157: 안쪽 여백 14.88, 양발 사이 24.8, 깔창 54.56×127.1)
@@ -73,6 +78,7 @@
 /* 눌려야 하는 곳: 처음엔 안 보이다가 확인 중 3초 동안 서서히 붉어짐 */
 .pressed {
   opacity: 0;
+  transition: opacity 0.25s ease-out;
 }
 
 .pressing {
@@ -158,9 +164,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pressed,
   .pressing,
   .badge,
   .next {
     transition: none;
+  }
+
+  .pressing:not(.confirmed) {
+    opacity: 0.45;
   }
 }

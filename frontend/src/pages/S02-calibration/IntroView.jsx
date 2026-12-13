@@ -43,7 +43,7 @@ function IntroView({ status, data, onRetry }) {
       </div>
 
       <h2 className={`${styles.title} ${revealClass(1)}`}>
-        깔창 센서를 확인해요
+        인솔 센서를 확인해요
       </h2>
       <p className={`${styles.body} ${revealClass(2)}`}>
         발을 들고 서는 동작으로 센서의 기준을 맞춰요.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
 import BottomActions from '../../components/BottomActions.jsx';
@@ -11,13 +11,8 @@ import StepHeader from './StepHeader.jsx';
 import { useReveal } from './useReveal.js';
 import styles from './StandView.module.css';
 
-// 3단계 두 발 서기 (Figma 하이파이 UI "S-12-3 두 발 서기" 세 장: 까치발 → 뒤꿈치 → 바깥쪽)
-// 확인 동작 하나마다 한 화면입니다. state=tiptoe | heel | outer
-// 1. 단계 막대는 바로 보이고(까치발 화면에서는 3번째 칸이 차오름), 제목 → 안내 → 이음이와 깔창 → 확인 목록이 차례로 나타납니다.
-// 2. 이음이는 그 자세(까치발 등)가 되면 멈춰서 그대로 있습니다.
-// 3. 지금 동작은 "확인 중"으로 3초 동안 있고, 그동안 깔창의 눌려야 하는 곳이 서서히 붉어집니다.
-// 4. 3초 뒤 "통과"로 바뀌고, 이음이는 선 자세로 돌아오고, 다음 단계 버튼이 켜집니다.
-// 실제 눌림 확인은 이번 범위가 아니라서 시간이 지나면 통과로 보여 줍니다.
+// S-12-3 두 발 서기. 같은 화면에서 까치발 → 뒤꿈치 → 바깥쪽 순서로 확인합니다.
+// 실제 눌림 확인은 이번 범위가 아니라서 3초가 지나면 통과로 보여 줍니다.
 
 const STANDS = [
   {
@@ -52,19 +47,16 @@ const STANDS = [
   },
 ];
 
-// 다음 단계 버튼 (Figma "다음 단계 - … disabled/abled")
-const NEXT = {
-  tiptoe: { label: '다음: 뒤꿈치로 서기', state: 'heel' },
-  heel: { label: '다음: 발 바깥쪽으로 서기', state: 'outer' },
-  outer: { label: '다음: 평소처럼 걷기', state: 'walk' }, // S-12-4 걷기 (만들 예정)
-};
-
-const CHECK_SECONDS = 3;
+const CHECK_MS = 3000;
+const PASS_PAUSE_MS = 1000;
+const MOTION_FALLBACK_MS = 1800; // 영상 종료 이벤트가 없어도 다음 자세를 시작합니다.
 const TITLE_MS = 50;
 const GUIDE_MS = 350;
 const FIGURE_MS = 500; // 이음이와 깔창 (이음이는 이때부터 1.2초 뒤 자세에 닿음)
-const CHECK_MS = 1700; // 확인 목록 · 안내 · 다음 버튼. 이때부터 3초 확인
+const CHECK_REVEAL_MS = 1700; // 첫 진입 때만 확인 목록과 안내를 차례로 보여 줍니다.
+const REVEAL_TIMES = [TITLE_MS, GUIDE_MS, FIGURE_MS, CHECK_REVEAL_MS];
 const POSE_AT = 1.2; // 영상에서 자세가 가장 뚜렷한 장면(초). 세 영상 모두 0.7~1.7초 동안 자세 유지
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 const BADGE = {
   before: { text: '확인 전', className: styles.badgeBefore },
@@ -72,37 +64,57 @@ const BADGE = {
   passed: { text: '통과', className: styles.badgePassed },
 };
 
-function StandView({ stand: standId }) {
+function StandView({ initialStand }) {
   const navigate = useNavigate();
-  const order = STANDS.findIndex((s) => s.id === standId);
+  const initialOrder = STANDS.findIndex((stand) => stand.id === initialStand);
+  const [order, setOrder] = useState(initialOrder);
+  const [passedCount, setPassedCount] = useState(initialOrder);
+  const [reducedMotion, setReducedMotion] = useState(
+    () => window.matchMedia(REDUCED_MOTION).matches,
+  );
+  const finishMotion = useRef(null);
   const stand = STANDS[order];
-  const next = NEXT[standId];
-  const { revealClass, count } = useReveal([
-    TITLE_MS,
-    GUIDE_MS,
-    FIGURE_MS,
-    CHECK_MS,
-  ]);
+  const nextStand = STANDS[order + 1];
+  const passed = passedCount > order;
+  const allPassed = passedCount === STANDS.length;
+  const isLastStand = order === STANDS.length - 1;
+  const { revealClass, count } = useReveal(REVEAL_TIMES);
   const checking = count >= 4;
-  const [passed, setPassed] = useState(false);
 
   useEffect(() => {
-    if (!checking) return undefined;
-    const timer = setTimeout(() => setPassed(true), CHECK_SECONDS * 1000);
+    const preference = window.matchMedia(REDUCED_MOTION);
+    const sync = () => setReducedMotion(preference.matches);
+    preference.addEventListener('change', sync);
+    return () => preference.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!checking || passed) return undefined;
+    const timer = setTimeout(() => setPassedCount(order + 1), CHECK_MS);
     return () => clearTimeout(timer);
-  }, [checking]);
+  }, [checking, order, passed]);
 
-  // 마지막 확인(바깥쪽)을 통과하면 보정값을 저장하고 새 보정으로 판정을 이어갑니다 (깔창이 연결돼 있을 때만).
-  // S-12에는 '두 발로 가만히 서기' 단계가 없어서, 실제 깔창에서는 서기 값을 따로 받아야 합니다. [확인 필요]
   useEffect(() => {
-    if (passed && order === STANDS.length - 1) finishCalibration('my-walk');
-  }, [passed, order]);
+    if (!passed || isLastStand) return undefined;
+    const advance = () => setOrder(order + 1);
+    const earliest = performance.now() + PASS_PAUSE_MS;
+    let timer = setTimeout(
+      advance,
+      reducedMotion ? PASS_PAUSE_MS : MOTION_FALLBACK_MS,
+    );
+    finishMotion.current = () => {
+      clearTimeout(timer);
+      timer = setTimeout(advance, Math.max(0, earliest - performance.now()));
+    };
+    return () => {
+      clearTimeout(timer);
+      finishMotion.current = null;
+    };
+  }, [order, passed, isLastStand, reducedMotion]);
 
-  // 목록의 상태: 앞 동작은 통과, 지금 동작은 확인 중 → 통과, 뒤 동작은 확인 전
   const statusOf = (index) => {
-    if (index < order) return 'passed';
-    if (index > order) return 'before';
-    return passed ? 'passed' : 'checking';
+    if (index < passedCount) return 'passed';
+    return index === order ? 'checking' : 'before';
   };
 
   return (
@@ -110,35 +122,54 @@ function StandView({ stand: standId }) {
       <StepHeader
         step={3}
         name={`확인 동작 ${order + 1}/${STANDS.length}`}
-        fill={order === 0}
+        fill={initialOrder === 0}
       />
 
-      <h2 className={`${styles.title} ${revealClass(1)}`}>{stand.title}</h2>
+      <h2 className={`${styles.title} ${revealClass(1)}`} aria-live="polite">
+        {stand.title}
+      </h2>
       <p className={`${styles.guide} ${revealClass(2)}`}>{stand.guide}</p>
 
       <div className={`${styles.figure} ${revealClass(3)}`}>
-        <div className={styles.character}>
-          {/* 자세가 되면 멈춤 → 통과하면 이어서 재생해 선 자세로 */}
-          <Ieumi
-            motion={stand.motion}
-            size={193}
-            loop={false}
-            paused={count < 3}
-            holdAt={passed ? undefined : POSE_AT}
-          />
+        <div className={styles.character} aria-hidden="true">
+          {/* 다음 영상을 같은 자리에 미리 불러옵니다. 지금 동작은 통과 뒤 선 자세까지 재생합니다. */}
+          {(nextStand ? [stand, nextStand] : [stand]).map((pose) => {
+            const active = pose.id === stand.id;
+            return (
+              <div
+                key={pose.id}
+                className={`${styles.motionLayer} ${active ? styles.activeMotion : ''}`}
+              >
+                <Ieumi
+                  motion={pose.motion}
+                  size={193}
+                  loop={false}
+                  paused={!active || count < 3 || reducedMotion}
+                  holdAt={active && !passed ? POSE_AT : undefined}
+                  onEnded={active ? () => finishMotion.current?.() : undefined}
+                />
+              </div>
+            );
+          })}
         </div>
         {/* 아래는 닿지 않은 깔창, 위에 눌려야 하는 곳 그림을 3초 동안 서서히 겹침 */}
         <div
           className={styles.insoles}
           role="img"
-          aria-label={`깔창에서 눌려야 하는 곳: ${stand.area}`}
+          aria-label={`인솔에서 눌려야 하는 곳: ${stand.area}`}
         >
           <InsoleMap state="none" showLabels={false} className={styles.map} />
-          <InsoleMap
-            state={stand.insole}
-            showLabels={false}
-            className={`${styles.map} ${styles.pressed} ${checking ? styles.pressing : ''}`}
-          />
+          {STANDS.map((pose) => {
+            const active = checking && pose.id === stand.id;
+            return (
+              <InsoleMap
+                key={pose.id}
+                state={pose.insole}
+                showLabels={false}
+                className={`${styles.map} ${styles.pressed} ${active ? styles.pressing : ''} ${active && passed ? styles.confirmed : ''}`}
+              />
+            );
+          })}
         </div>
       </div>
 
@@ -165,10 +196,10 @@ function StandView({ stand: standId }) {
 
       <Button
         className={`${styles.next} ${revealClass(4)}`}
-        disabled={!passed}
-        onClick={() => navigate(`${ROUTES.MY_WALK}?state=${next.state}`)}
+        disabled={!allPassed}
+        onClick={() => navigate(`${ROUTES.MY_WALK}?state=walk`)}
       >
-        {next.label}
+        다음: 평소처럼 걷기
       </Button>
 
       <BottomActions>

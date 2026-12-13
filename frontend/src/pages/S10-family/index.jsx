@@ -31,8 +31,13 @@ const SHARE_ITEMS = [
   },
 ];
 
+// 아직 [저장하기]를 누르지 않은 나눌 내용 선택.
+// S-10b 가족 화면에 다녀와도 S-10a에서 켜고 끈 값이 그대로 남도록, 앱을 연 동안 기억합니다.
+// [저장하기]를 누르면 비웁니다 (그 뒤에는 저장된 값을 씁니다).
+let draftSettings = null;
+
 // S-10b 가족 화면: 가족이 보는 한 주 요약
-// S-10a에서 저장한 설정(settings)에서 켠 항목만 보여 줍니다.
+// S-10a에서 켠 항목만 보여 줍니다 (저장 전이면 지금 고른 값, 아니면 저장된 값).
 function FamilyWeekView() {
   const navigate = useNavigate();
   const [week, setWeek] = useState(null);
@@ -43,7 +48,7 @@ function FamilyWeekView() {
     getFamilyShare().then((data) => {
       if (ignore) return;
       setWeek(data.week);
-      setShared(data.settings);
+      setShared(draftSettings ?? data.settings);
     });
     return () => {
       ignore = true;
@@ -136,7 +141,7 @@ function FamilyShareView() {
     getFamilyShare().then((data) => {
       if (ignore) return;
       setFamily(data);
-      setSettings(data.settings);
+      setSettings(draftSettings ?? data.settings);
     });
     return () => {
       ignore = true;
@@ -146,6 +151,7 @@ function FamilyShareView() {
   const save = async () => {
     setSaving(true);
     await saveFamilyShareSettings(settings);
+    draftSettings = null;
     setSaving(false);
     setSaved(true);
   };
@@ -168,7 +174,9 @@ function FamilyShareView() {
                     description={item.description}
                     checked={settings[item.key]}
                     onChange={(next) => {
-                      setSettings({ ...settings, [item.key]: next });
+                      const nextSettings = { ...settings, [item.key]: next };
+                      draftSettings = nextSettings;
+                      setSettings(nextSettings);
                       setSaved(false);
                     }}
                   />
@@ -178,7 +186,7 @@ function FamilyShareView() {
 
             <section className={styles.preview}>
               <h2 className={styles.previewTitle}>지금 가족에게 보이는 내용</h2>
-              {/* 누르면 S-10b 가족 화면으로 이동합니다. 가족 화면에는 저장된 설정이 보입니다. */}
+              {/* 누르면 S-10b 가족 화면으로 이동합니다. 가족 화면에는 지금 고른 설정이 보입니다. */}
               <Card
                 as={Link}
                 to={`${ROUTES.FAMILY}?state=S-10b`}

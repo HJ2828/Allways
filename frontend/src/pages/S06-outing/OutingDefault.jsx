@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import ScreenPlaceholder from '../../app/ScreenPlaceholder.jsx';
 import { ROUTES } from '../../app/routes.js';
 import { Art, OutingNav, RoutineTiles, Unavailable } from './OutingControls.jsx';
@@ -14,19 +14,35 @@ import OutingApproved from './OutingApproved.jsx';
 import DemoRestartButton from './DemoRestartButton.jsx';
 import ArrivalNotification from './ArrivalNotification.jsx';
 import useOutingFlow from './useOutingFlow.js';
+import InsoleCharging from './InsoleCharging.jsx';
 import styles from './OutingDefault.module.css';
 
-function DeviceCard({ device, onOpen, onToggle }) {
-  const imageSizes = { 'ac.png': [72, 80, 5], 'purifier.png': [72, 80, 5], 'tv.png': [100, 68, 12], 'oven.png': [96, 70, 10] };
+function DeviceCard({ device, onOpen, onToggle, powerRevealKey }) {
+  const [revealPower, setRevealPower] = useState(() => Boolean(
+    powerRevealKey && !sessionStorage.getItem(powerRevealKey),
+  ));
+  useEffect(() => {
+    if (!revealPower || !powerRevealKey) return;
+    sessionStorage.setItem(powerRevealKey, 'true');
+    const timer = window.setTimeout(() => setRevealPower(false), 850);
+    return () => window.clearTimeout(timer);
+  }, [revealPower, powerRevealKey]);
+  const revealing = revealPower && device.on;
+  const imageSizes = { 'ac.png': [72, 80, 5], 'purifier.png': [72, 80, 5], 'tv.png': [100, 68, 12], 'shoecare.png': [72, 80, 5] };
   const [width, height, top] = imageSizes[device.image];
-  return <Card as="li" className={styles.device}>
+  return <Card as="li" className={`${styles.device} ${revealing ? styles.powerCardReveal : ''}`}>
     <span style={{ position: 'absolute', top }}><Art file={device.image} width={width} height={height} /></span>
-    <Button variant="ghost" className={styles.power} aria-label={`${device.name} 전원`} aria-pressed={device.on} onClick={onToggle}>
-      <Art file={device.on ? 'power-on-bg.svg' : 'power-off-bg.svg'} width={27} />
-      <Art file={device.on ? 'power1.svg' : 'power.svg'} width={13} />
+    <Button variant="ghost" className={`${styles.power} ${revealing ? styles.powerReveal : ''}`} aria-label={`${device.name} 전원`} aria-pressed={device.on} onClick={onToggle}>
+      {revealing ? <>
+        <span className={styles.offLayer}><Art file="power-off-bg.svg" width={27} /><Art file="power.svg" width={13} /></span>
+        <span className={styles.onLayer}><Art file="power-on-bg.svg" width={27} /><Art file="power1.svg" width={13} /></span>
+      </> : <>
+        <Art file={device.on ? 'power-on-bg.svg' : 'power-off-bg.svg'} width={27} />
+        <Art file={device.on ? 'power1.svg' : 'power.svg'} width={13} />
+      </>}
     </Button>
     <Button variant="ghost" className={styles.cardAction} aria-label={device.name + ' · ' + device.status} onClick={onOpen} />
-    <strong>{device.name}</strong><small className={device.on ? styles.accent : undefined}>{device.status}</small>
+    <strong>{device.name}</strong><small className={`${device.on ? styles.accent : ''} ${revealing ? styles.coolingReveal : ''}`}>{device.status}</small>
   </Card>;
 }
 
@@ -72,13 +88,14 @@ function NotificationPullArea({ onPull, children }) {
 }
 
 function Home({ outing, flow, state }) {
+  const navigate = useNavigate();
   const { offer, showState } = flow;
   const noAction = state === 'arrival-no-action';
   const cooling = state === 'arrival-summary';
   const arrived = cooling || noAction;
   const suggesting = state === 'suggestion';
   const returning = state === 'pre-arrival' || suggesting;
-  const travelStatus = arrived ? outing.arrival.status : returning ? '귀가 중' : '외출 중';
+  const travelStatus = returning ? '귀가 중' : '외출 중';
   const alreadyCooling = flow.ac === 'ac-cooling';
   return <main className={arrived ? `${styles.home} ${styles.arrived}` : styles.home}>
     <div inert={suggesting}>
@@ -90,12 +107,12 @@ function Home({ outing, flow, state }) {
       </span>
     </header>
     <Card className={styles.activity}>
-      <Button variant="ghost" className={styles.cardAction} aria-label={outing.insoleName + ' 오늘의 걸음'} onClick={() => flow.open('walk-preview')} />
+      <Button variant="ghost" className={styles.cardAction} aria-label={outing.insoleName + ' 오늘의 걸음'} onClick={() => navigate(ROUTES.WALK)} />
       <h2>{outing.insoleName} <Art file="right.svg" width={13} /></h2>
-      <p className={styles.accent}>● 연결됨 · {travelStatus}
-        {arrived && <span className={styles.routineStatus} data-inactive={noAction}>
-          {noAction ? outing.arrival.noActionStatus : outing.arrival.routineStatus}
-        </span>}
+      <p className={styles.accent}>● 연결됨
+        {arrived
+          ? !noAction && <> · {outing.arrival.routineStatus}</>
+          : <> · {travelStatus}</>}
         {state === 'pre-arrival' && offer === 'approved' && <> · {outing.approval.status}</>}
         {state === 'pre-arrival' && offer === 'cancelled' && <> · {outing.approval.cancelledStatus}</>}
       </p>
@@ -112,6 +129,7 @@ function Home({ outing, flow, state }) {
     <section className={styles.devices}><h2>즐겨 찾는 제품</h2>
       <ul className={styles.grid}>{flow.devices.map(device =>
         <DeviceCard key={device.name} device={device} onToggle={() => flow.togglePower(device)}
+          powerRevealKey={device.afterArrival && device.on ? flow.powerRevealKey : null}
           onOpen={() => flow.open(device.afterArrival ? flow.ac : 'unavailable')} />
       )}</ul>
     </section>
@@ -147,6 +165,12 @@ export default function OutingDefault({ outing }) {
   const flow = useOutingFlow(outing);
   const { key: screenKey } = useLocation();
   const [recalledOn, setRecalledOn] = useState(null);
+  if (flow.state === 'insole-charging') {
+    return <div className={styles.outing}><InsoleCharging charging={outing.charging} onBack={() => {
+      if (flow.parent === 'devices') flow.back();
+      else flow.open('devices');
+    }} /></div>;
+  }
   if (flow.state === 'walk-preview') return <div className={`${styles.outing} ${styles.walkPreview}`}>
     <ScreenPlaceholder screenId="S-03" screenName="오늘의 걸음" />
     <DemoRestartButton onRestart={flow.restartDemo} />
@@ -173,7 +197,7 @@ export default function OutingDefault({ outing }) {
   const sheet = screen.startsWith('ac-');
   const underlying = sheet ? flow.parent : screen;
   let content;
-  if (['devices', 'care', 'menu'].includes(underlying)) {
+  if (['devices', 'care', 'menu', 'notification-settings'].includes(underlying)) {
     content = <OutingTabs screen={underlying} outing={outing} flow={flow} />;
   } else if (screen.startsWith('notifications-')) {
     content = <Notifications notification={outing.notification} detail={detail} flow={flow} />;

@@ -57,7 +57,7 @@ function PrepareView() {
       />
 
       <h2 className={`${styles.title} ${revealClass(1)}`}>
-        깔창을 넣은 신발을 신고
+        인솔을 넣은 신발을 신고
         <br />
         편하게 서 주세요.
       </h2>
@@ -65,7 +65,7 @@ function PrepareView() {
       <img
         className={`${styles.photo} ${revealClass(2)}`}
         src={photo}
-        alt="깔창을 넣은 신발을 신고 편하게 서 있는 모습"
+        alt="인솔을 넣은 신발을 신고 편하게 서 있는 모습"
       />
 
       <Card className={`${styles.card} ${revealClass(3)}`}>

@@ -56,7 +56,7 @@ function WalkTimeline({ minutesByTwoHours }) {
           ))}
         </div>
       </div>
-      <p className={styles.caption}>2시간 단위 걷기 시간 · 시연 예시</p>
+      <p className={styles.caption}>2시간 단위 걷기 시간</p>
     </div>
   );
 }

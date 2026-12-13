@@ -14,12 +14,13 @@ const newOutingId = () => crypto.getRandomValues(new Uint32Array(2)).join('-');
 const demoDelays = { approved: 30000, 'quick-return': 1000 };
 const timedTransitions = { approved: 'running', 'quick-return': 'arrived' };
 const previews = {
+  'insole-charging': 'outside',
   default: 'outside', 'pre-arrival': 'new', suggestion: 'deferred', approved: 'approved',
   'arrival-summary': 'arrived', 'arrival-no-action': 'arrived-without-action',
   'ac-off': 'outside', 'ac-scheduled': 'approved', 'ac-cooling': 'arrived',
   'routines-empty': 'outside', 'routines-scheduled': 'approved', reservation: 'approved',
   'notifications-offer': 'new', 'notifications-approved': 'approved', 'notifications-empty': 'outside',
-  'walk-preview': 'outside', devices: 'outside', care: 'outside', menu: 'outside', unavailable: 'outside',
+  'walk-preview': 'outside', devices: 'outside', care: 'outside', menu: 'outside', 'notification-settings': 'outside', unavailable: 'outside',
 };
 const homeStates = ['default', 'pre-arrival', 'arrival-summary', 'arrival-no-action'];
 const arrivals = {
@@ -76,6 +77,8 @@ export default function useOutingFlow(outing) {
   const notificationTime = elapsedMinutes ? `${elapsedMinutes}분 전` : '방금 전';
   const minutesToArrival = arrivalAt ? Math.min(outing.suggestion.minutesToArrival, Math.max(0, Math.ceil((arrivalAt - clock) / 60000))) : outing.suggestion.minutesToArrival;
   const running = offer === 'running' || offer === 'quick-return';
+  const powerRevealKey = offer === 'quick-return' && outingId
+    ? `allways.outing.power-revealed.${outingId}` : null;
   const hasNotification = !['outside', 'suppressed', 'arrived-suppressed'].includes(offer);
   const storedRead = outingId && sessionStorage.getItem(readKey(outingId));
   const unread = hasNotification && (storedRead == null ? ['new', 'deferred'].includes(offer) : storedRead === 'false');
@@ -236,6 +239,15 @@ export default function useOutingFlow(outing) {
   function setUnreadOnly(value) {
     setParams(params, { replace: true, state: { ...location.state, unreadOnly: value } });
   }
+  // 메뉴 > 알림 설정의 귀가 제안 알림 토글. 다시 켜면 다음 귀가부터 제안이 옵니다.
+  // 끌 때 아직 답하지 않은 제안이 와 있으면 '이런 제안 받지 않기'와 같이 그 제안도 끕니다.
+  const suggestionsEnabled = localStorage.getItem(preferenceKey) !== 'false';
+  function setSuggestionsEnabled(value) {
+    localStorage.setItem(preferenceKey, String(value));
+    const pending = outingId && sessionStorage.getItem(storageKey(outingId));
+    if (!value && ['new', 'deferred'].includes(pending)) saveOffer(outingId, 'muted');
+    refresh();
+  }
   function optOut() {
     localStorage.setItem(preferenceKey, 'false');
     showState('pre-arrival', 'muted');
@@ -253,8 +265,8 @@ export default function useOutingFlow(outing) {
   function executeCooling() { if (offer === 'approved') showState('pre-arrival', 'running'); }
   function beginReturn() { showState('pre-arrival', nextReturnOffer()); }
 
-  return { state, offer, home, ac, notificationTime, minutesToArrival, devices, togglePower, routines, parent, running, showState, open, back,
-    beginReturn, optOut, executeCooling, finishDemo, restartDemo, hasNotification,
+  return { state, offer, home, ac, notificationTime, minutesToArrival, devices, togglePower, routines, parent, running, powerRevealKey, showState, open, back,
+    beginReturn, optOut, suggestionsEnabled, setSuggestionsEnabled, executeCooling, finishDemo, restartDemo, hasNotification,
     inbox, unread, openInbox, markRead, openNotificationAction,
     unreadOnly: Boolean(location.state?.unreadOnly), setUnreadOnly };
 }

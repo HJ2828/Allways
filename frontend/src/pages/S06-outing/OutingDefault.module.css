@@ -1,8 +1,13 @@
 .outing {
   --thinq-ink: #20292d;
   --thinq-accent: #007d8b;
-  --color-bg-brand-subtle: color-mix(in srgb, var(--thinq-accent) 16%, transparent);
-  --color-bg-brand-pressed: color-mix(in srgb, var(--thinq-accent) 45%, var(--thinq-ink));
+  --color-bg-brand-subtle: var(--color-bg-subtle);
+  --color-bg-brand-pressed: var(--color-bg-subtle);
+}
+.outing button:active:not(:disabled),
+.outing button[data-state="pressed"]:not(:disabled) {
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text-primary);
 }
 .walkPreview { display: flex; min-height: 100dvh; }
 .home {
@@ -48,6 +53,7 @@
 }
 .notification[data-pressed="true"], .notification:has(.bannerAction:active) { background-color: #e5e7eb; }
 @media (prefers-reduced-motion: no-preference) {
+  .home .powerCardReveal { animation: pressCoolingCard 800ms ease-in-out both; }
   .notification { animation: banner-arrival 800ms ease-out; }
 }
 @keyframes banner-arrival {
@@ -100,6 +106,42 @@
   border-radius: var(--radius-md); touch-action: manipulation;
 }
 .power img { grid-area: 1 / 1; }
+.offLayer, .onLayer { grid-area: 1 / 1; display: grid; place-items: center; }
+.onLayer { position: relative; }
+.offLayer { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .powerReveal .offLayer { visibility: visible; }
+  .powerReveal .onLayer { animation: switchPowerOn 600ms ease-out both; }
+  .powerReveal::after {
+    content: '';
+    grid-area: 1 / 1;
+    width: 27px;
+    height: 27px;
+    border: 1px solid var(--thinq-accent);
+    border-radius: var(--radius-pill);
+    pointer-events: none;
+    animation: powerGlow 650ms ease-out 100ms both;
+  }
+  .coolingReveal { animation: switchPowerOn 400ms ease-out 250ms both; }
+}
+@keyframes switchPowerOn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pressCoolingCard {
+  0%, 100% {
+    background-color: var(--color-bg-surface);
+    transform: scale(1);
+  }
+  25%, 55% {
+    background-color: var(--color-bg-subtle);
+    transform: scale(0.985);
+  }
+}
+@keyframes powerGlow {
+  from { transform: scale(1); opacity: 0.5; }
+  to { transform: scale(1.6); opacity: 0; }
+}
 .bell[data-unread=true]::after { content: ''; position: absolute; top: 10px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: #e54545; }
 .arrived header h1 {
   min-width: 73px;
@@ -116,8 +158,6 @@
   font-size: var(--font-footnote-size);
   font-weight: var(--font-weight-medium);
 }
-.routineStatus { position: absolute; top: var(--spacing-xs); right: 8%; }
-.routineStatus[data-inactive="true"] { color: var(--thinq-muted); }
 .home .demoArrival { scroll-margin-bottom: 78px; margin-top: var(--spacing-2xl); font-size: var(--font-caption-size); }
 .arrived .activity dt, .arrived .activity small, .arrived .device small { font-size: var(--font-footnote-size); }
 .arrived .activity dt { line-height: var(--font-body-lg-size); }
@@ -135,6 +175,16 @@
 .home .titleButton { font-size: var(--font-greeting-size); line-height: var(--font-state-title-line); }
 .activity { position: relative; }
 .home .cardAction { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; border: 0; border-radius: inherit; }
+.outing .cardAction:active:not(:disabled),
+.outing .cardAction[data-state="pressed"]:not(:disabled) {
+  background-color: transparent;
+}
+.home .activity:has(> .cardAction:active),
+.home .activity:has(> .cardAction[data-state="pressed"]),
+.home .device:has(> .cardAction:active),
+.home .device:has(> .cardAction[data-state="pressed"]) {
+  background-color: var(--color-bg-subtle);
+}
 .home .cardAction:focus-visible { outline-offset: -3px; }
 .activity .gaitChange { position: relative; z-index: 2; text-decoration: none; }
 .home .routines h2 { font-size: var(--font-body-sm-size); }

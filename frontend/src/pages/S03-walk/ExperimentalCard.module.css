@@ -167,8 +167,9 @@
   display: block;
   width: 100%;
   max-width: 136px;
-  height: 75px;
+  height: auto;
 }
+
 
 .angleValue {
   font-size: var(--font-metric-size);

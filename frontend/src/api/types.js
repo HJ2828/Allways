@@ -303,6 +303,20 @@
 export {};
 
 /**
+ * S-06q-01 충전 상세 시연 데이터 (getOuting의 charging).
+ * @typedef {Object} InsoleCharging
+ * @property {boolean} notificationEnabled 충전 완료 알림의 기본값
+ * @property {Array<{side: string, label: string, batteryPercent: number}>} feet 좌우 충전 상태
+ */
+
+/**
+ * @typedef {Object} PressureDemo
+ * @property {number} cycleMs 양발 시연 한 주기
+ * @property {number} stanceMs 한 발의 접지 구간
+ * @property {Array<[number, number, number]>} frames 뒤꿈치, 바깥 앞발, 안쪽 앞발의 상대 강도
+ */
+
+/**
  * 드럼 곡. 음원/정해진 박자가 없으면 1분 랜덤 박자로 대체합니다.
  * @typedef {Object} DrumSong
  * @property {string} id

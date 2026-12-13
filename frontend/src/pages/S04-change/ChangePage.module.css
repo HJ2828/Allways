@@ -111,6 +111,22 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: var(--radius-pill);
+  /* 화면에 들어오면 0에서 제 길이까지 차오름 (FillTrack.jsx) */
+  transition: width 1.2s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barFill,
+  .splitHeel,
+  .splitOther {
+    transition: none;
+  }
+
+  .waveAfter,
+  .waveShown .waveAfter {
+    clip-path: none;
+    animation: none;
+  }
 }
 
 .left {
@@ -202,14 +218,14 @@
   line-height: var(--font-body-line);
 }
 
-/* 비교하는 날 막대는 흐리게(Figma 투명도 40%), 오늘 막대는 진하게 */
+/* 비교하는 날 막대는 흐리게(Figma 투명도 40%), 오늘 막대는 버건디 (2026-12-09 요청, Figma는 진한 회색) */
 .before {
   background: var(--color-text-secondary);
   opacity: 0.4;
 }
 
 .after {
-  background: var(--color-text-secondary);
+  background: var(--color-bg-brand);
 }
 
 .metricCard:has(.cardTitle) {
@@ -435,6 +451,21 @@
 
 .waveAfter {
   stroke-width: 2.5;
+  clip-path: inset(-4px 100% -4px 0);
+}
+
+/* 오늘(실선) 파동: 화면에 들어오면 왼쪽에서 오른쪽으로 1.4초 동안 이어 그려짐. 점선은 그대로 (2026-12-09) */
+.waveShown .waveAfter {
+  animation: wave-draw 1.4s linear both;
+}
+
+@keyframes wave-draw {
+  from {
+    clip-path: inset(-4px 100% -4px 0);
+  }
+  to {
+    clip-path: inset(-4px 0 -4px 0);
+  }
 }
 
 .rhythmDay {
@@ -457,13 +488,15 @@
 /* 먼저 닿는 곳: 뒤꿈치(버건디) + 그 외(세이지) 한 줄 */
 .splitBar {
   display: flex;
+  justify-content: space-between;
   height: 10px;
 }
 
+/* 양쪽 끝에서 1.2초 동안 차올라 가운데에서 만남 (2026-12-09) */
 .splitHeel,
 .splitOther {
-  flex-basis: 0;
   border-radius: var(--radius-pill);
+  transition: width 1.2s ease-in-out;
 }
 
 .splitHeel {
@@ -604,4 +637,17 @@
   inset: 5px;
   border-radius: var(--radius-pill);
   background: var(--color-bg-surface);
+}
+
+/* [세부 분석 보기]: 내려 읽는 동안 하단 탭 바로 위에 붙어 따라오다가 제자리에 닿으면 내려앉습니다
+   (S-03 WalkPage.module.css .baton과 같은 방식). 뒤 내용이 비치지 않게 화면 배경색을 깝니다. */
+.stickyAction {
+  position: sticky;
+  bottom: var(--bottom-actions-offset, 0px);
+  z-index: var(--z-bottom-bar);
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(var(--spacing-xl) * -1);
+  padding: var(--spacing-md) var(--spacing-xl);
+  background: var(--color-bg-canvas);
 }

@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import copLeft from '../../assets/walk/cop-path-left.svg';
-import copRight from '../../assets/walk/cop-path-right.svg';
-import angleLeft from '../../assets/walk/landing-angle-left.svg';
-import angleRight from '../../assets/walk/landing-angle-right.svg';
+import PressurePlayback from './PressurePlayback.jsx';
+import LandingAngles from './LandingAngles.jsx';
 import styles from './ExperimentalCard.module.css';
 
 const formatDegree = (deg) => `${deg.toFixed(1)}°`;
@@ -10,7 +8,6 @@ const formatDegree = (deg) => `${deg.toFixed(1)}°`;
 // 실험 지표 펼친 모습 (state=experimental, Figma "S-03a · 실험 지표 펼침" > "S-03-E experimental · expanded")
 // 머리줄을 누르면 접힙니다 (onCollapse).
 // 내려 읽는 동안 머리줄("실험 지표 · 접기 ⌃")은 화면 맨 위에 떠 있어서, 다시 올라가지 않고도 접을 수 있습니다.
-// 힘의 이동 그림은 시연 예시라 Figma 그림을 그대로 씁니다.
 // landingAngle: LandingAngle
 function ExperimentalCard({ landingAngle, onCollapse }) {
   const { leftDeg, rightDeg } = landingAngle;
@@ -64,35 +61,14 @@ function ExperimentalCard({ landingAngle, onCollapse }) {
         <p className={styles.metricNote}>
           발을 디딜 때 힘이 이동하는 경로예요.
         </p>
-        <div className={styles.pair}>
-          <figure className={styles.foot}>
-            <figcaption className={styles.footLabel}>왼발</figcaption>
-            <img className={styles.copPath} src={copLeft} alt="" />
-          </figure>
-          <figure className={styles.foot}>
-            <figcaption className={styles.footLabel}>오른발</figcaption>
-            <img className={styles.copPath} src={copRight} alt="" />
-          </figure>
-        </div>
-        <p className={styles.legend}>착지 ○ ───────── ● 발 떼기</p>
-        <p className={styles.footnote}>센서 3점 기반 근사값 · 시연 예시</p>
+        <PressurePlayback />
+        <p className={styles.footnote}>센서 3점 기반 근사값</p>
 
         <hr className={styles.divider} />
 
         <h3 className={styles.metricTitle}>두 발의 착지 각도</h3>
         <p className={styles.metricNote}>발이 바닥에 닿는 순간의 각도예요.</p>
-        <div className={styles.pair}>
-          <div className={styles.angle}>
-            <img className={styles.angleImage} src={angleLeft} alt="" />
-            <p className={styles.footLabel}>왼발</p>
-            <p className={styles.angleValue}>{formatDegree(leftDeg)}</p>
-          </div>
-          <div className={styles.angle}>
-            <img className={styles.angleImage} src={angleRight} alt="" />
-            <p className={styles.footLabel}>오른발</p>
-            <p className={styles.angleValue}>{formatDegree(rightDeg)}</p>
-          </div>
-        </div>
+        <LandingAngles leftDeg={leftDeg} rightDeg={rightDeg} />
         <div className={styles.difference}>
           <span className={styles.differenceLabel}>좌우 각도 차이</span>
           <span className={styles.differenceValue}>

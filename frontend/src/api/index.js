@@ -3,6 +3,7 @@
 export {
   areWalkRecordsCleared,
   clearWalkRecords,
+  restoreWalkRecords,
   getAnalysisProgress,
   getTodayWalk,
   getWeekWalks,

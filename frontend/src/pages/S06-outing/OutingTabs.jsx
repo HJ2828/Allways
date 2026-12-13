@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
 import Card from '../../components/Card.jsx';
 import Button from '../../components/Button.jsx';
+import SettingsRow from '../../components/SettingsRow.jsx';
 import { Art, OutingNav, PageTitle } from './OutingControls.jsx';
 import styles from './OutingViews.module.css';
 
@@ -22,9 +23,12 @@ function Devices({ outing, flow }) {
     <div className={styles.devices}>
       {devices.map(device => {
         const isAc = !!device.afterArrival;
-        const target = device.insole ? 'walk-preview' : isAc ? flow.ac : 'unavailable';
-        return <Button variant="ghost" key={device.name} data-pending={target === 'unavailable'} onClick={() => flow.open(target)}>
-          <Art file={device.image} width={66} height={62} />
+        const isShoeCare = device.image === 'shoecare.png';
+        const target = device.insole ? 'insole-charging' : isAc ? flow.ac : 'unavailable';
+        return <Button variant="ghost" key={device.name} className={isShoeCare ? styles.shoeCareRow : undefined} data-pending={target === 'unavailable'} onClick={() => flow.open(target)}>
+          {isShoeCare
+            ? <div className={styles.shoeCareImage}><Art file={device.image} width={54} height={60} /></div>
+            : <Art file={device.image} width={66} height={62} />}
           <span><b>{isAc ? '거실 ' : ''}{device.name}</b><small>{device.status}</small></span>
           <small>{target === 'unavailable' ? '준비 중' : '›'}</small>
         </Button>;
@@ -61,20 +65,29 @@ function Menu({ flow }) {
     <h2 className={styles.groupTitle}>제품 및 앱 활용</h2>
     <Card className={styles.list}>
       <Button variant="ghost" onClick={() => flow.open('unavailable')}>LG Allways<small>›</small></Button>
-      {['알림 설정', '고객지원'].map(label =>
-        <Button key={label} variant="ghost" data-pending onClick={() => flow.open('unavailable')}>{label}<small>준비 중</small></Button>)}
+      <Button variant="ghost" onClick={() => flow.open('notification-settings')}>알림 설정<small>›</small></Button>
+      <Button variant="ghost" data-pending onClick={() => flow.open('unavailable')}>고객지원<small>준비 중</small></Button>
     </Card>
     <p className={styles.menuNote}>일부 기능은 이번 시연에서 제공되지 않아요.</p>
   </>;
 }
 
-const titles = { devices: '디바이스', care: '케어', menu: '메뉴' };
+// 메뉴 > 알림 설정: '이런 제안 받지 않기'로 끈 귀가 제안을 다시 켤 수 있습니다.
+function NotificationSettings({ flow }) {
+  return <Card className={styles.notificationCard}>
+    <SettingsRow title="귀가 제안 알림" description="집에 오기 전에 미리 냉방을 켜자고 알려 드려요."
+      checked={flow.suggestionsEnabled} onChange={flow.setSuggestionsEnabled} />
+  </Card>;
+}
+
+const titles = { devices: '디바이스', care: '케어', menu: '메뉴', 'notification-settings': '알림 설정' };
 export default function OutingTabs({ screen, outing, flow }) {
   return <main className={styles.page}>
-    <PageTitle>{titles[screen]}</PageTitle>
+    <PageTitle back={screen === 'notification-settings' ? flow.back : undefined}>{titles[screen]}</PageTitle>
     {screen === 'devices' && <Devices outing={outing} flow={flow} />}
     {screen === 'care' && <Care outing={outing} flow={flow} />}
     {screen === 'menu' && <Menu flow={flow} />}
-    <OutingNav active={screen} flow={flow} />
+    {screen === 'notification-settings' && <NotificationSettings flow={flow} />}
+    <OutingNav active={screen === 'notification-settings' ? 'menu' : screen} flow={flow} />
   </main>;
 }

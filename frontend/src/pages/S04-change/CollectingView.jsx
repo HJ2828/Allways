@@ -2,6 +2,7 @@ import Card from '../../components/Card.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
 import MetricStatusList from './MetricStatusList.jsx';
 import styles from './ChangePage.module.css';
+import FillTrack from './FillTrack.jsx';
 
 // S-04e-2 걸음 모으는 중: 좌우 걸음이 비교할 만큼 모이기 전
 function FootBar({ label, steps, requiredSteps, tone }) {
@@ -9,19 +10,15 @@ function FootBar({ label, steps, requiredSteps, tone }) {
   return (
     <div className={styles.footBarRow}>
       <span className={styles.footLabel}>{label}</span>
-      <div
-        className={styles.barTrack}
+      <FillTrack
+        percent={percent}
+        fillClassName={styles[tone]}
         role="progressbar"
         aria-label={`${label} 모은 걸음`}
         aria-valuemin={0}
         aria-valuemax={requiredSteps}
         aria-valuenow={steps}
-      >
-        <span
-          className={`${styles.barFill} ${styles[tone]}`}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
+      />
       <span className={styles.footSteps}>{steps}걸음</span>
     </div>
   );

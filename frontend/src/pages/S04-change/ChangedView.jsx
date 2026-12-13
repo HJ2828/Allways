@@ -6,21 +6,23 @@ import Ieumi from '../../components/Ieumi.jsx';
 import MetricStatusList from './MetricStatusList.jsx';
 import StatusChip from './StatusChip.jsx';
 import styles from './ChangePage.module.css';
+import FillTrack from './FillTrack.jsx';
 
 // S-04a 변화 안내: 비교하는 날과 달라진 점이 있을 때
-// state 'default' = Figma "S-04a · 변화 안내 · 첫 화면": 위쪽 요약만 보이고 [세부 분석 보기]로 전체(S-04a)를 엽니다.
-// state 'S-04a' = Figma "S-04a · 변화 안내": 전체. 여기의 [세부 분석 보기]는 S-04c로 갑니다.
+// state 'default'와 'S-04a' 모두 Figma "S-04a · 변화 안내" 전체를 보여 줍니다.
+// ("· 첫 화면" 프레임은 긴 화면의 윗부분이라 따로 만들지 않습니다. AGENTS.md F6)
+// [세부 분석 보기]는 한 번만 두고 S-04c로 갑니다. 내려 읽는 동안 하단 탭 바로 위에 붙어 따라오다가
+// 제자리에 닿으면 내려앉습니다 (S-03 [맨 위로 돌아가기]와 같은 방식).
 function CompareBar({ label, value, barMax, valueLabel, muted }) {
   const percent = Math.min(100, Math.round((value / barMax) * 100));
   return (
     <div className={styles.compareBarRow}>
       <span className={styles.compareBarLabel}>{label}</span>
-      <div className={styles.barTrack} aria-hidden="true">
-        <span
-          className={`${styles.barFill} ${muted ? styles.before : styles.after}`}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
+      <FillTrack
+        percent={percent}
+        fillClassName={muted ? styles.before : styles.after}
+        aria-hidden="true"
+      />
       <span className={styles.footSteps}>{valueLabel}</span>
     </div>
   );
@@ -49,9 +51,8 @@ function ChangeCard({ change, compareDay }) {
   );
 }
 
-function ChangedView({ data, state }) {
+function ChangedView({ data }) {
   const navigate = useNavigate();
-  const summaryOnly = state === 'default';
 
   return (
     <>
@@ -72,37 +73,23 @@ function ChangedView({ data, state }) {
         />
       ))}
 
-      {summaryOnly ? (
-        <Button
-          variant="secondary"
-          onClick={() => navigate(`${ROUTES.CHANGE}?state=S-04a`)}
-        >
+      <MetricStatusList title="비슷한 점" metrics={data.metrics} />
+
+      <p className={styles.note}>{data.compareDate} 걸음과 비교했어요</p>
+
+      <section className={styles.nextStep}>
+        <p className={styles.nextStepLabel}>다음 걸음</p>
+        <p className={styles.nextStepText}>{data.nextStep}</p>
+      </section>
+
+      {/* Figma 순서: S-04a → S-04d → S-04c 세부 분석 */}
+      <div className={styles.stickyAction}>
+        <Button onClick={() => navigate(`${ROUTES.CHANGE}?state=S-04c`)}>
           세부 분석 보기
         </Button>
-      ) : (
-        <>
-          <MetricStatusList title="비슷한 점" metrics={data.metrics} />
+      </div>
 
-          <p className={styles.note}>{data.compareDate} 걸음과 비교했어요</p>
-
-          <section className={styles.nextStep}>
-            <p className={styles.nextStepLabel}>다음 걸음</p>
-            <p className={styles.nextStepText}>{data.nextStep}</p>
-          </section>
-
-          {/* Figma 순서: S-04a → S-04d → S-04c 세부 분석 */}
-          <Button
-            variant="secondary"
-            onClick={() => navigate(`${ROUTES.CHANGE}?state=S-04c`)}
-          >
-            세부 분석 보기
-          </Button>
-
-          <p className={styles.note}>
-            이 기록만으로 건강 상태를 판단하지 않아요.
-          </p>
-        </>
-      )}
+      <p className={styles.note}>이 기록만으로 건강 상태를 판단하지 않아요.</p>
     </>
   );
 }

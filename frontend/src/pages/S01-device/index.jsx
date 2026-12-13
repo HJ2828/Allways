@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   areWalkRecordsCleared,
   clearWalkRecords,
@@ -48,7 +48,7 @@ function DeviceCard({ side, device }) {
   }[device.status];
 
   return (
-    <Card className={styles.deviceCard} aria-label={`${label} 깔창`}>
+    <Card className={styles.deviceCard} aria-label={`${label} 인솔`}>
       <h2 className={styles.footLabel}>{label}</h2>
       <p className={styles.batteryValue}>
         {device.batteryPercent === null ? '—' : `${device.batteryPercent}%`}
@@ -161,38 +161,13 @@ function SensorDetails({ sensors, disconnected = false }) {
   );
 }
 
-// 센서가 연결돼 있으면(지금은 데모 재생) 기록 상태 · 수신 속도 · 마지막 수신 시각을 실제 값으로 바꿉니다.
-// 배터리는 아직 받는 값이 없어 api/ 값을 그대로 씁니다. [확인 필요]
-function withLiveInsole(data, insole) {
-  const side = (key) => {
-    const live = insole.sides[key];
-    return {
-      ...data[key],
-      status: live.connected ? 'recording' : 'waiting',
-      received: live.hz ? `수신 ${live.hz}Hz` : '수신 —',
-    };
-  };
-  const last = [insole.sides.left.lastAt, insole.sides.right.lastAt].filter(Boolean).sort().at(-1);
-  return {
-    ...data,
-    left: side('left'),
-    right: side('right'),
-    lastReceivedAt: last
-      ? new Date(last).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
-      : data.lastReceivedAt,
-  };
-}
-
-function DeviceDashboard({ data: apiData, state, setScreenState }) {
+function DeviceDashboard({ data, state, setScreenState }) {
+  const navigate = useNavigate();
   const disconnected = state === 'S-01c-2';
   const insole = useInsole();
   const live = !disconnected && hasSensorSource() && insole.connection === 'connected';
   const data = live ? withLiveInsole(apiData, insole) : apiData;
   const [expanded, setExpanded] = useState(false);
-  const [thinqConnected, setThinqConnected] = useState(
-    () =>
-      window.localStorage.getItem('allways.demo.thinq-connected') === 'true',
-  );
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [recordsCleared, setRecordsCleared] = useState(areWalkRecordsCleared);
 
@@ -224,19 +199,8 @@ function DeviceDashboard({ data: apiData, state, setScreenState }) {
           <DeviceCard side="right" device={data.right} />
         </div>
 
-        <DetailRow
-          onClick={() => {
-            const next = !thinqConnected;
-            window.localStorage.setItem(
-              'allways.demo.thinq-connected',
-              String(next),
-            );
-            setThinqConnected(next);
-          }}
-          trailing={thinqConnected ? '연동됨' : undefined}
-          pressed={thinqConnected}
-        >
-          ThinQ {thinqConnected ? '연동 해제' : '연동하기'}
+        <DetailRow onClick={() => navigate(ROUTES.OUTING)}>
+          ThinQ 연동하기
         </DetailRow>
 
         <section

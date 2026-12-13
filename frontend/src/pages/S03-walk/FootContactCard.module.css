@@ -73,6 +73,21 @@
   color: var(--color-text-primary);
 }
 
+.leftContact .circle {
+  background-color: color-mix(in srgb, var(--color-status-good-subtle) 65%, var(--color-sage));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .leftContact .circle,
+  .leftContact .insole {
+    animation: deepenContact 1.4s ease-in-out both;
+  }
+  @keyframes deepenContact {
+    from { opacity: 0.35; }
+    to { opacity: 1; }
+  }
+}
+
 .state {
   font-size: var(--font-caption-size);
   font-weight: var(--font-weight-medium);

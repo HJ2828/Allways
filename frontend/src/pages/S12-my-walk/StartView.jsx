@@ -35,7 +35,8 @@ const REVEAL_TIMES = [
   ...STEPS.map((_, i) => FIRST_STEP_MS + STEP_GAP_MS * i),
 ];
 
-function StartView() {
+// onLeave: 닫기(X)를 누르면 부름 (들어오기 직전 기기 화면으로 돌아감)
+function StartView({ onLeave }) {
   const navigate = useNavigate();
   const [settled, setSettled] = useState(false); // 이음이가 제자리에 섰는지
   const { revealClass } = useReveal(REVEAL_TIMES);
@@ -45,11 +46,9 @@ function StartView() {
     return () => clearTimeout(timer);
   }, []);
 
-  const stop = () => navigate(`${ROUTES.DEVICE}?state=S-01c-1`);
-
   return (
     <main className={styles.screen}>
-      <AppBar onClose={stop} />
+      <AppBar onClose={onLeave} />
 
       <div className={styles.character}>
         <Ieumi motion="alternate-lift" size={230} paused={!settled} />
@@ -81,9 +80,6 @@ function StartView() {
       <BottomActions>
         <Button onClick={() => navigate(`${ROUTES.MY_WALK}?state=prepare`)}>
           시작하기
-        </Button>
-        <Button variant="ghost" size="medium" onClick={stop}>
-          그만하기
         </Button>
       </BottomActions>
     </main>

@@ -4,8 +4,10 @@ import airConditioner from './assets/ac.png';
 import back from './assets/back.svg';
 import halo from './assets/success-halo.svg';
 import disc from './assets/success-disc.svg';
-import check from './assets/success-check.svg';
+import checkSvg from './assets/success-check.svg?raw';
 import styles from './OutingApproved.module.css';
+
+const animatedCheck = checkSvg.replace('<path ', '<path pathLength="1" ');
 
 export default function OutingApproved({ approval, cooling, temperature, onBack, onCancel, onHome }) {
   return (
@@ -18,7 +20,9 @@ export default function OutingApproved({ approval, cooling, temperature, onBack,
       </header>
       <Card className={styles.result}>
         <div className={styles.success} aria-hidden="true">
-          <img src={halo} alt="" /><img src={disc} alt="" /><img src={check} alt="" />
+          <img className={styles.halo} src={halo} alt="" />
+          <img className={styles.disc} src={disc} alt="" />
+          <span className={styles.check} dangerouslySetInnerHTML={{ __html: animatedCheck }} />
         </div>
         <h2>{approval.heading}</h2>
         <p>{cooling ? '현재 냉방 중이에요.' : approval.description}</p>

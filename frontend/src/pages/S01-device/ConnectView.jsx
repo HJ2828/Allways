@@ -29,7 +29,7 @@ const DOT_MS = 400; // 점 하나가 더 나타나는 간격
 const DOT_ROUNDS = 3; // 점 . → .. → ... 반복 횟수
 const DOT_STEPS = DOT_ROUNDS * 3; // 점이 바뀌는 횟수
 
-const SIDE_LABEL = { left: '왼발 깔창', right: '오른발 깔창' };
+const SIDE_LABEL = { left: '왼발 인솔', right: '오른발 인솔' };
 const ICON = { connected: connectedIcon, searching: searchingIcon };
 
 // 점 1~3개를 DOT_ROUNDS번 반복하고, 마지막 점 세 개를 보여 준 뒤 onDone(side)를 부릅니다.
@@ -119,12 +119,15 @@ function ConnectView() {
         <IeumiSwitch
           motion={motion}
           size={230}
-          onChange={(next) => {
-            if (next !== 'loading') return;
-            setPhase('pairing');
-            if (sensor) connectInsole();
-          }}
-          onStand={() => navigate(ROUTES.MY_WALK)}
+          onChange={(next) => next === 'loading' && setPhase('pairing')}
+          // replace: 연결 전 화면을 방문 기록에서 S-12-0으로 바꿔 둡니다 (뒤로 가기로 연결 전 화면이 다시 뜨지 않게).
+          // returnTo: S-12에서 닫기(X)를 누르면 연결 전 화면 대신 기기 화면으로 돌아갑니다.
+          onStand={() =>
+            navigate(ROUTES.MY_WALK, {
+              replace: true,
+              state: { returnTo: ROUTES.DEVICE },
+            })
+          }
         />
         {/* 다음 화면(S-12-0) 이음이를 미리 불러 둡니다. 넘어갔을 때 비거나 깜빡이지 않게 */}
         {leaving && (
@@ -139,9 +142,9 @@ function ConnectView() {
       ) : (
         <>
           <div className={`${styles.heading} ${styles.fadeIn}`}>
-            <h1 className={styles.title}>깔창을 연결해 주세요</h1>
+            <h1 className={styles.title}>인솔을 연결해 주세요</h1>
             <p className={styles.body}>
-              깔창 전원을 켜고, 휴대폰 블루투스를
+              인솔 전원을 켜고, 휴대폰 블루투스를
               <br />켠 다음 아래 버튼을 눌러 주세요.
             </p>
           </div>

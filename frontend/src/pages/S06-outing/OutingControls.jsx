@@ -4,6 +4,12 @@ import styles from './OutingViews.module.css';
 
 const assets = import.meta.glob('./assets/*', { eager: true, import: 'default' });
 export function Art({ file, width, height = width }) {
+  // Figma의 72×80 이미지 틀과 원본 이미지의 크롭 위치를 유지합니다.
+  if (file === 'shoecare.png') {
+    return <svg width={width} height={height} viewBox="0 0 72 80" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <image href={assets['./assets/' + file]} x={-14} y={-10} width={100} height={100} preserveAspectRatio="none" />
+    </svg>;
+  }
   return <img alt="" src={assets['./assets/' + file]} width={width} height={height} />;
 }
 

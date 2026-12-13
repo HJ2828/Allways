@@ -1,0 +1,446 @@
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-bottom: var(--spacing-2xl);
+}
+
+.message {
+  padding: var(--spacing-2xl) var(--spacing-xl);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.date {
+  z-index: 1;
+  margin: 0;
+  font-size: var(--font-caption-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--font-label-line);
+  color: var(--color-text-tertiary);
+  text-align: center;
+}
+
+.sunsetScene {
+  position: relative;
+  width: 100%;
+  height: 256px;
+  margin-top: var(--spacing-lg);
+  overflow: hidden;
+}
+
+.sunsetGlow,
+.sunset,
+.sunsetHills,
+.ieumiShadow,
+.ieumi {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+.sunsetGlow {
+  top: 0;
+  left: 50%;
+  width: 196px;
+  height: 196px;
+  transform: translateX(-50%);
+}
+.sunset {
+  top: 31px;
+  left: 50%;
+  width: 110px;
+  height: 110px;
+  transform: translateX(-50%);
+}
+.sunsetHills {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 148px;
+}
+.ieumiShadow {
+  top: 184px;
+  left: 50%;
+  width: 74px;
+  height: 9px;
+  transform: translateX(-50%);
+}
+.ieumi {
+  top: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.greeting {
+  margin-top: calc((var(--spacing-2xl) + var(--spacing-xs)) * -1);
+  padding: 0 var(--spacing-xl);
+  text-align: center;
+}
+.greeting h2,
+.greeting p,
+.timelineSection h2,
+.timelineSection p,
+.tomorrowCard h2,
+.tomorrowCard p {
+  margin: 0;
+}
+.greeting h2 {
+  font-size: var(--font-title-size);
+  font-weight: var(--font-title-weight);
+  line-height: var(--font-title-line);
+}
+.greeting p {
+  margin-top: var(--spacing-xs);
+  font-size: var(--font-body-sm-size);
+  line-height: var(--font-body-line);
+  color: var(--color-text-tertiary);
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: var(--spacing-lg) var(--spacing-xl) 0;
+}
+.metrics > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.metrics > div + div::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  content: '';
+  background: var(--color-border-strong);
+}
+.metrics strong {
+  font-size: var(--font-display-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: calc(var(--font-display-size) + var(--spacing-xl));
+  color: var(--color-status-good);
+}
+.metrics span {
+  font-size: var(--font-caption-size);
+  line-height: var(--font-label-line);
+  color: var(--color-text-tertiary);
+}
+
+.timelineSection {
+  margin-top: var(--spacing-2xl);
+}
+.timelineSection h2 {
+  padding: 0 var(--spacing-xl);
+  font-size: var(--font-body-lg-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--font-subtitle-line);
+}
+.daylight {
+  position: relative;
+  width: calc(var(--screen-width) - (var(--spacing-xl) * 2));
+  max-width: calc(100% - (var(--spacing-xl) * 2));
+  height: 142px;
+  margin: var(--spacing-sm) auto 0;
+}
+.daylightGraphic {
+  width: 100%;
+  height: 86px;
+}
+.daylightGraphic svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.daylightGraphic :global(#Vector) {
+  opacity: 0;
+}
+.daylightGraphic :global(#Vector_2) {
+  stroke-dasharray: 400;
+  stroke-dashoffset: 400;
+}
+.daylightGraphic :global(#Vector_3),
+.daylightGraphic :global(#Vector_4),
+.daylightGraphic :global(#Vector_5),
+.daylightGraphic :global(#Vector_6),
+.daylightGraphic :global(#Vector_7),
+.daylightGraphic :global(#Vector_8) {
+  opacity: 0;
+  transform: translateY(10px);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.daylightGraphic :global(#Vector_3),
+.daylightGraphic :global(#Vector_7) {
+  --sun-final-opacity: 0.2;
+}
+.daylightGraphic :global(#Vector_5) {
+  --sun-final-opacity: 0.18;
+}
+.daylightGraphic :global(#Vector_4),
+.daylightGraphic :global(#Vector_6),
+.daylightGraphic :global(#Vector_8) {
+  --sun-final-opacity: 1;
+}
+.timelineVisible .daylightGraphic :global(#Vector) {
+  animation: arcGlow 0.6s ease-out 0.1s both;
+}
+.timelineVisible .daylightGraphic :global(#Vector_2) {
+  animation: drawArc 0.8s ease-out both;
+}
+.timelineVisible .daylightGraphic :global(#Vector_3),
+.timelineVisible .daylightGraphic :global(#Vector_4) {
+  animation: sunRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+.timelineVisible .daylightGraphic :global(#Vector_5),
+.timelineVisible .daylightGraphic :global(#Vector_6) {
+  animation: sunRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
+}
+.timelineVisible .daylightGraphic :global(#Vector_7),
+.timelineVisible .daylightGraphic :global(#Vector_8) {
+  animation: sunRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
+}
+.periods {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.periods div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(var(--spacing-xs));
+}
+.timelineVisible .periods div {
+  animation: labelReveal 0.35s ease-out both;
+}
+.timelineVisible .periods div:nth-child(1) {
+  animation-delay: 0.65s;
+}
+.timelineVisible .periods div:nth-child(2) {
+  animation-delay: 0.75s;
+}
+.timelineVisible .periods div:nth-child(3) {
+  animation-delay: 0.85s;
+}
+.periods span {
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-caption-line);
+  color: var(--color-text-tertiary);
+}
+.periods strong {
+  font-size: var(--font-subtitle-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--font-subtitle-line);
+  color: var(--color-status-good);
+}
+
+.bars {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, 12px);
+  align-items: end;
+  justify-content: space-between;
+  height: 38px;
+  margin: var(--spacing-sm) var(--spacing-2xl) 0;
+  border-bottom: 1px solid var(--color-border-default);
+}
+.bar {
+  height: max(12px, calc(var(--bar-ratio) * 36px));
+  border-radius: var(--radius-full) var(--radius-full) 0 0;
+  background: var(--color-sage);
+  transform: scaleY(0);
+  transform-origin: bottom;
+}
+.emptyBar {
+  height: 3px;
+  background: var(--color-border-default);
+}
+.barsVisible .bar {
+  animation: rise 0.7s cubic-bezier(0.34, 1.4, 0.64, 1) var(--bar-delay) both;
+}
+.timelineCaption {
+  padding: 0 var(--spacing-xl);
+  margin-top: var(--spacing-xs);
+  font-size: var(--font-overline-size);
+  line-height: var(--font-caption-line);
+  color: var(--color-text-tertiary);
+}
+.comparison {
+  padding: 0 var(--spacing-xl);
+  margin: var(--spacing-xl) 0 0;
+  font-size: var(--font-caption-size);
+  line-height: var(--font-label-line);
+  color: var(--color-text-tertiary);
+}
+
+.tomorrowCard {
+  position: relative;
+  min-height: 100px;
+  margin: var(--spacing-sm) var(--spacing-xl) 0;
+  padding: var(--spacing-md) var(--spacing-lg);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    90deg,
+    var(--color-status-good-subtle),
+    var(--color-bg-warning-subtle)
+  );
+  opacity: 0;
+  transform: translateY(var(--spacing-2xl));
+}
+.tomorrowVisible {
+  animation: cardReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tomorrowLabel {
+  font-size: var(--font-footnote-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--font-caption-line);
+  color: var(--color-text-tertiary);
+}
+.tomorrowCard h2 {
+  margin-top: var(--spacing-xs);
+  font-size: var(--font-body-lg-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--font-subtitle-line);
+  color: var(--color-status-good);
+}
+.tomorrowCard h2 + p {
+  font-size: var(--font-caption-size);
+  line-height: var(--font-label-line);
+  color: var(--color-text-tertiary);
+}
+.tomorrowIllustration {
+  position: absolute;
+  top: var(--spacing-sm);
+  right: var(--spacing-sm);
+  width: 88px;
+  height: 82px;
+}
+.tomorrowIllustration svg {
+  display: block;
+}
+.tomorrowIllustration :global(#Vector) {
+  opacity: 0;
+  transform: translateY(6px) scale(0.85);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.tomorrowIllustration :global(#Vector_2),
+.tomorrowIllustration :global(#Vector_3) {
+  opacity: 0;
+  transform: translateY(var(--spacing-xs));
+}
+.tomorrowVisible .tomorrowIllustration :global(#Vector) {
+  animation: tomorrowSun 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+.tomorrowVisible .tomorrowIllustration :global(#Vector_2),
+.tomorrowVisible .tomorrowIllustration :global(#Vector_3) {
+  animation: tomorrowHills 0.45s ease-out 0.3s both;
+}
+
+.actions {
+  margin: var(--spacing-2xl) var(--spacing-xl) 0;
+}
+
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes drawArc {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes arcGlow {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sunRise {
+  to {
+    opacity: var(--sun-final-opacity);
+    transform: translateY(0);
+  }
+}
+
+@keyframes labelReveal {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardReveal {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tomorrowSun {
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tomorrowHills {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daylightGraphic :global(#Vector),
+  .periods div,
+  .tomorrowCard,
+  .tomorrowIllustration :global(#Vector),
+  .tomorrowIllustration :global(#Vector_2),
+  .tomorrowIllustration :global(#Vector_3) {
+    opacity: 1;
+    transform: none;
+  }
+  .daylightGraphic :global(#Vector_3),
+  .daylightGraphic :global(#Vector_4),
+  .daylightGraphic :global(#Vector_5),
+  .daylightGraphic :global(#Vector_6),
+  .daylightGraphic :global(#Vector_7),
+  .daylightGraphic :global(#Vector_8) {
+    opacity: var(--sun-final-opacity);
+    transform: none;
+  }
+  .daylightGraphic :global(#Vector_2) {
+    stroke-dashoffset: 0;
+  }
+  .timelineVisible .daylightGraphic :global(*),
+  .timelineVisible .periods div,
+  .tomorrowVisible,
+  .tomorrowVisible .tomorrowIllustration :global(*) {
+    animation: none;
+  }
+  .bar {
+    transform: scaleY(1);
+  }
+  .barsVisible .bar {
+    animation: none;
+  }
+}

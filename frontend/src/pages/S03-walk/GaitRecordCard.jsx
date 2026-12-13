@@ -16,7 +16,7 @@ const RHYTHM_FEET = [
 
 // 걸음의 리듬 파동: 그림 너비(Figma 288)와 왼쪽에서 오른쪽까지 그리는 시간(초, CSS .waveLine과 같게)
 const WAVE_WIDTH = 288;
-const WAVE_DRAW_SEC = 2;
+const WAVE_DRAW_SEC = 1.4;
 
 // 화면 아래에서 버튼(약 80)과 하단 탭(73)이 덮는 높이
 const HIDDEN_BOTTOM = '0px 0px -160px 0px';
@@ -127,7 +127,7 @@ function GaitRecordCard({
           ))}
         </div>
         <p className={styles.variation}>
-          간격 변동 {stepIntervalVariationPercent}% · 데모
+          간격 변동 {stepIntervalVariationPercent}%
         </p>
         <p className={styles.small}>파동 하나는 한 걸음 · 높이는 설명용</p>
       </div>

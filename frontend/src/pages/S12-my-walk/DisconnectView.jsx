@@ -41,7 +41,7 @@ function DisconnectView({ from }) {
       <StepHeader step={pause.step} name={pause.name} paused />
 
       <h2 className={`${styles.title} ${revealClass(1)}`}>
-        깔창 연결을 확인하고 있어요
+        인솔 연결을 확인하고 있어요
       </h2>
       <p className={`${styles.body} ${revealClass(1)}`}>
         신발을 신은 채로 잠시만 기다려 주세요

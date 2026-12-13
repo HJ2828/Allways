@@ -151,27 +151,3 @@
   line-height: var(--font-label-line);
   color: var(--color-text-secondary);
 }
-
-/* 발에 실린 힘 카드: 사이 12 */
-.pressureCard {
-  gap: var(--spacing-md);
-  /* 안쪽 내용을 Figma 너비(288)로 두고 넓은 화면에서는 가운데 정렬 */
-  padding-inline: max(
-    var(--spacing-lg),
-    calc((100% - var(--card-content-width)) / 2)
-  );
-}
-
-.cardTitle {
-  font-size: var(--font-title-size);
-  font-weight: var(--font-title-weight);
-  line-height: var(--font-title-line);
-  color: var(--color-text-primary);
-}
-
-.cardNote {
-  font-size: var(--font-caption-size);
-  font-weight: var(--font-weight-regular);
-  line-height: var(--font-caption-line);
-  color: var(--color-text-secondary);
-}

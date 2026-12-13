@@ -1,0 +1,83 @@
+.panel {
+  display: grid;
+  gap: var(--spacing-sm);
+}
+.board {
+  padding: var(--spacing-lg) 0;
+  background: var(--color-status-good-soft);
+  border-radius: var(--radius-sm);
+  display: grid;
+  gap: var(--spacing-sm);
+}
+.maps {
+  position: relative;
+}
+.row,
+.overlay {
+  display: flex;
+  justify-content: center;
+  gap: var(--insole-pressure-gap);
+  text-align: center;
+}
+.row > *,
+.overlay svg {
+  width: var(--insole-pressure-foot-width);
+}
+.row span,
+.key,
+.controls span {
+  font-size: var(--font-caption-size);
+  color: var(--color-text-secondary);
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.overlay svg {
+  height: var(--insole-pressure-foot-height);
+  stroke: var(--color-status-good);
+  fill: var(--color-bg-surface);
+}
+.key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
+}
+.key i {
+  width: var(--badge-dot-size);
+  height: var(--badge-dot-size);
+  border: 2px solid var(--color-status-good);
+  border-radius: 50%;
+}
+.key b {
+  width: var(--spacing-2xl);
+  height: var(--spacing-2xs);
+  background: var(--color-status-good);
+}
+.scale {
+  width: var(--insole-pressure-foot-width);
+  height: var(--spacing-sm);
+  border-radius: var(--radius-xs);
+  background: linear-gradient(
+    to right,
+    var(--color-pressure-1),
+    var(--color-pressure-3),
+    var(--color-pressure-5)
+  );
+}
+.controls {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  border-top: 1px solid var(--color-divider-soft);
+  padding-top: var(--spacing-md);
+}
+.controls input {
+  grid-column: span 2;
+  width: 100%;
+  margin: 0;
+  min-height: var(--touch-target);
+  accent-color: var(--color-bg-brand);
+}

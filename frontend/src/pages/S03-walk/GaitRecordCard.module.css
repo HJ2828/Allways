@@ -167,14 +167,14 @@
   height: 65px;
 }
 
-/* 파동 선: 화면에 들어오면 왼쪽에서 오른쪽으로 2초 동안 이어 그려짐 */
+/* 파동 선: 화면에 들어오면 왼쪽에서 오른쪽으로 1.4초 동안 이어 그려짐 (위 두 그래프와 같은 시간) */
 .waveLine {
   display: block;
   clip-path: inset(-2px 100% -2px 0);
 }
 
 .waveShown .waveLine {
-  animation: draw 2s linear both;
+  animation: draw 1.4s linear both;
 }
 
 @keyframes draw {

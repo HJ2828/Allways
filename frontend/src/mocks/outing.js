@@ -1,4 +1,11 @@
 export const outingDefault = {
+  charging: {
+    notificationEnabled: true,
+    feet: [
+      { side: 'left', label: '왼쪽 인솔', batteryPercent: 82 },
+      { side: 'right', label: '오른쪽 인솔', batteryPercent: 79 },
+    ],
+  },
   insoleName: '스마트 인솔',
   notification: {
     source: '스마트 인솔 · 맞춤 제안', title: '곧 집에 도착하시네요.',
@@ -40,6 +47,6 @@ export const outingDefault = {
       afterArrival: { status: '냉방 중 · 25°C' } },
     { name: '공기청정기', status: '공기 좋음', image: 'purifier.png', on: true },
     { name: 'TV', status: '꺼짐', image: 'tv.png', on: false },
-    { name: '오븐', status: '꺼짐', image: 'oven.png', on: false },
+    { name: '슈케어', status: '꺼짐', image: 'shoecare.png', on: false },
   ],
 };

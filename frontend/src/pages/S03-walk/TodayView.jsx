@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
 import Button from '../../components/Button.jsx';
-import Card from '../../components/Card.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
-import InsoleMap from '../../components/InsoleMap.jsx';
 import LinkCard from '../../components/LinkCard.jsx';
 import activityAura from '../../assets/walk/activity-aura.svg';
 import WeekRow from './WeekRow.jsx';
@@ -129,13 +127,8 @@ function TodayView({ data, experimental = false }) {
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>측정 기록</h2>
           <p className={styles.measureLead}>
-            깔창이 측정한 발의 눌림과 착지 기록이에요.
+            인솔이 측정한 발의 눌림과 착지 기록이에요.
           </p>
-          <Card className={styles.pressureCard}>
-            <h3 className={styles.cardTitle}>발에 실린 힘</h3>
-            <p className={styles.cardNote}>각 발의 3곳을 5단계로 표시해요.</p>
-            <InsoleMap pressure={today.pressure} />
-          </Card>
           <FootContactCard footContact={device.footContact} />
           {experimental ? (
             <ExperimentalCard

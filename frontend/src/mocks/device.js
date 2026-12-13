@@ -13,7 +13,7 @@ export const insolePairing = {
 export const deviceOverview = {
   default: {
     kind: 'dashboard',
-    title: '양쪽 깔창이 잘 연결돼 있어요.',
+    title: '양쪽 인솔이 잘 연결돼 있어요.',
     indicator: 'both',
     left: { batteryPercent: 82, batteryTone: 'good', status: 'recording', received: '수신 50Hz' },
     right: { batteryPercent: 76, batteryTone: 'good', status: 'recording', received: '수신 50Hz' },
