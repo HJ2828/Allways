@@ -74,7 +74,6 @@ class CalibrationOut(CalibrationIn):
     pass
 
 
-@router.post("/api/participants/{participant_id}/calibrations")
 def save_calibration(participant_id: ParticipantId, body: CalibrationIn, conn: Conn) -> Saved:
     """API-08 보정 1회 저장. 받은 calibration_id는 연결(sessions)·내 걸음·게임 결과에 붙입니다."""
     ensure_participant(conn, participant_id)
@@ -98,7 +97,6 @@ def save_calibration(participant_id: ParticipantId, body: CalibrationIn, conn: C
     return Saved(id=body.calibration_id, duplicate=False)
 
 
-@router.get("/api/participants/{participant_id}/calibrations/latest")
 def latest_calibration(
     participant_id: ParticipantId, conn: Conn,
     posture: Literal["standing", "seated"] = "standing",
@@ -219,7 +217,6 @@ def my_walk_stats(steps: list[dict]) -> dict:
 MY_WALK_COLUMNS = ", ".join(MyWalk.model_fields)
 
 
-@router.post("/api/participants/{participant_id}/my-walks")
 def save_my_walk(participant_id: ParticipantId, body: MyWalkIn, conn: Conn) -> MyWalkSaved:
     """API-10 내 걸음 만들기 (S-12-5). 이전 내 걸음은 지우지 않고 남깁니다 (TBL-08)."""
     ensure_participant(conn, participant_id)
@@ -258,7 +255,6 @@ def save_my_walk(participant_id: ParticipantId, body: MyWalkIn, conn: Conn) -> M
     return MyWalkSaved(id=body.my_walk_id, duplicate=False, my_walk=MyWalk(**row))
 
 
-@router.get("/api/participants/{participant_id}/my-walks/current")
 def current_my_walk(participant_id: ParticipantId, conn: Conn) -> MyWalk | None:
     """API-11 가장 최근 내 걸음 (VW-03 current_my_walk). 없으면 null."""
     row = conn.execute(
@@ -318,7 +314,6 @@ class GameResult(GameResultIn):
 GAME_COLUMNS = ", ".join(GameResultIn.model_fields)
 
 
-@router.post("/api/participants/{participant_id}/game-results")
 def save_game_result(participant_id: ParticipantId, body: GameResultIn, conn: Conn) -> Saved:
     """API-12 게임 한 판 저장 (결과 화면까지 간 판만, D-25 A). session_id를 붙이려면 그 연결이 먼저 업로드되어 있어야 합니다."""
     ensure_participant(conn, participant_id)
@@ -337,7 +332,6 @@ def save_game_result(participant_id: ParticipantId, body: GameResultIn, conn: Co
     return Saved(id=body.game_result_id, duplicate=False)
 
 
-@router.get("/api/participants/{participant_id}/game-results")
 def list_game_results(
     participant_id: ParticipantId, conn: Conn,
     game: Literal["drum", "fishing", "cycling"] | None = None,

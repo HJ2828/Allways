@@ -15,7 +15,9 @@ from pydantic import BaseModel
 
 from . import sentences
 from .config import settings
-from .db import Conn, ParticipantId
+from .auth import AccessError
+from .db import Conn
+from .participant_access import AuthorizedParticipant, Participant
 
 router = APIRouter()
 
@@ -73,12 +75,14 @@ def day_name(d: date, today: date) -> str:
 
 
 # ---------------------------------------------------------------- 읽기
-def metrics_by_day(conn: psycopg.Connection, participant_id: str, days: list[date]) -> dict[date, dict]:
+def metrics_by_day(conn: psycopg.Connection, participant: Participant, days: list[date]) -> dict[date, dict]:
     rows = conn.execute(
-        "select walk_date, steps_left, steps_right, stance_left_sec, stance_right_sec,"
-        "       contact_asymmetry_percent, steps_per_minute, step_interval_variation_percent, heel_strike_percent"
-        " from usual_metrics_by_day where participant_id = %s and source = %s and walk_date = any(%s)",
-        (participant_id, settings.data_source, days),
+        "select local_date as walk_date, steps_left, steps_right,"
+        " stance_l_ms/1000 as stance_left_sec, stance_r_ms/1000 as stance_right_sec,"
+        " stance_asym_pct as contact_asymmetry_percent, cadence as steps_per_minute,"
+        " cycle_cv as step_interval_variation_percent, heel_strike_pct as heel_strike_percent"
+        " from public.daily_metrics where participant_id = %s and source = %s and local_date = any(%s)",
+        (participant.participant_id, participant.source, days),
     ).fetchall()
     return {r["walk_date"]: {k: (float(v) if v is not None and k not in ("walk_date",) else v)
                              for k, v in r.items()} for r in rows}
@@ -89,11 +93,12 @@ def is_comparable(m: dict | None) -> bool:
     return bool(m) and m["steps_left"] >= need and m["steps_right"] >= need
 
 
-def amounts(conn: psycopg.Connection, participant_id: str, days: list[date]) -> dict[date, dict]:
+def amounts(conn: psycopg.Connection, participant: Participant, days: list[date]) -> dict[date, dict]:
     rows = conn.execute(
-        "select walk_date, steps, walk_minutes from daily_walks"
-        " where participant_id = %s and source = %s and walk_date = any(%s)",
-        (participant_id, settings.data_source, days),
+        "select local_date as walk_date, (steps_left+steps_right)::bigint as steps,"
+        " round(estimated_walk_ms::numeric/60000)::bigint as walk_minutes from public.daily_metrics"
+        " where participant_id = %s and source = %s and local_date = any(%s)",
+        (participant.participant_id, participant.source, days),
     ).fetchall()
     return {r["walk_date"]: r for r in rows}
 
@@ -111,27 +116,37 @@ class CompareDay(BaseModel):
     walk_minutes: int | None
 
 
-def walked_days_before(conn, participant_id: str, before: date, limit: int) -> list[date]:
+def walked_days_before(conn, participant: Participant, before: date, limit: int) -> list[date]:
     rows = conn.execute(
-        "select walk_date from daily_walks where participant_id = %s and source = %s and walk_date < %s"
-        " order by walk_date desc limit %s",
-        (participant_id, settings.data_source, before, limit),
+        "select local_date as walk_date from public.daily_metrics where participant_id = %s and source = %s"
+        " and local_date < %s and steps_left+steps_right>0 order by local_date desc limit %s",
+        (participant.participant_id, participant.source, before, limit),
     ).fetchall()
     return [r["walk_date"] for r in rows]
 
 
+def comparison_day(conn: Conn, participant: Participant, requested: date | None) -> date:
+    if participant.participant_type == "visitor":
+        raise AccessError(403, "change_unavailable", "체험자에게는 변화 비교가 제공되지 않습니다.")
+    current = seoul_today(conn)
+    day = requested or current
+    if day <= date.min or day > current:
+        raise AccessError(422, "invalid_date_range", "비교 날짜를 확인해 주세요.")
+    return day
+
+
 @router.get("/api/participants/{participant_id}/change/days")
 def compare_days(
-    participant_id: ParticipantId, conn: Conn,
+    participant: AuthorizedParticipant, conn: Conn,
     on: date | None = Query(None, alias="date"),
     before: date | None = None,
     limit: int = Query(7, ge=1, le=60),
 ) -> list[CompareDay]:
     """API-14 비교할 날 목록 (S-04d). 기록이 있는 날만, 최근 날부터. before보다 이전 날만 (더 보기)."""
-    today = on or seoul_today(conn)
-    days = walked_days_before(conn, participant_id, min(before or today, today), limit)
-    metrics = metrics_by_day(conn, participant_id, days)
-    amount = amounts(conn, participant_id, days)
+    today = comparison_day(conn, participant, on)
+    days = walked_days_before(conn, participant, min(before or today, today), limit)
+    metrics = metrics_by_day(conn, participant, days)
+    amount = amounts(conn, participant, days)
     out = []
     for d in days:
         ok = is_comparable(metrics.get(d))
@@ -139,13 +154,6 @@ def compare_days(
                               steps=amount[d]["steps"] if ok else None,
                               walk_minutes=amount[d]["walk_minutes"] if ok else None))
     return out
-
-
-def latest_comparable(conn, participant_id: str, today: date) -> date | None:
-    for d in walked_days_before(conn, participant_id, today, 60):
-        if is_comparable(metrics_by_day(conn, participant_id, [d]).get(d)):
-            return d
-    return None
 
 
 # ---------------------------------------------------------------- S-04a · S-04e 변화 안내
@@ -205,21 +213,18 @@ DETAIL = {"contact_asymmetry_percent": "두 발을 디딘 시간 · 좌우 차�
 
 @router.get("/api/participants/{participant_id}/change")
 def change_overview(
-    participant_id: ParticipantId, conn: Conn,
+    participant: AuthorizedParticipant, conn: Conn,
     on: date | None = Query(None, alias="date"),
     compare_date: date | None = None,
 ) -> ChangeOverview:
-    """API-15 오늘 ↔ 고른 날 (기본: 가장 최근 비교할 수 있는 날)."""
-    today = on or seoul_today(conn)
-    base_day = None
-    if compare_date and compare_date < today and is_comparable(
-            metrics_by_day(conn, participant_id, [compare_date]).get(compare_date)):
-        base_day = compare_date
-    base_day = base_day or latest_comparable(conn, participant_id, today)
-    if base_day is None:
+    """API-15 오늘 ↔ 고른 날 (기본: 어제)."""
+    today = comparison_day(conn, participant, on)
+    base_day = compare_date or (today - timedelta(days=1))
+    if base_day >= today:
+        raise AccessError(422, "invalid_date_range", "비교 날짜를 확인해 주세요.")
+    m = metrics_by_day(conn, participant, [base_day, today])
+    if not is_comparable(m.get(base_day)):
         return ChangeOverview(kind="empty", required_steps=comparable_steps())
-
-    m = metrics_by_day(conn, participant_id, [base_day, today])
     base, now = m[base_day], m.get(today)
     names = dict(compare_date_iso=base_day, compare_day=day_name(base_day, today),
                  compare_date=day_label(base_day, today).removeprefix("어제 · "))
@@ -249,6 +254,8 @@ def change_overview(
     if changes:
         return ChangeOverview(kind="changed", **names, changes=changes, metrics=similar,
                               next_step=sentences.safe(NEXT_STEP))
+    if all(metric.status == "collecting" for metric in similar):
+        return ChangeOverview(kind="collecting", **names, metrics=similar)
     return ChangeOverview(kind="similar", **names, metrics=similar)
 
 
@@ -309,17 +316,19 @@ def leaning(asym: float | None) -> str:
 
 @router.get("/api/participants/{participant_id}/change/detail")
 def change_detail(
-    participant_id: ParticipantId, conn: Conn,
+    participant: AuthorizedParticipant, conn: Conn,
     on: date | None = Query(None, alias="date"),
     before: date | None = None,
     after: date | None = None,
 ) -> ChangeDetail:
-    """API-16 두 날 견주기 (S-04c). 기본: 이후 = 오늘, 이전 = 가장 최근 비교할 수 있는 날."""
-    today = on or seoul_today(conn)
+    """API-16 두 날 견주기 (S-04c). 기본: 이후 = 오늘, 이전 = 어제."""
+    today = comparison_day(conn, participant, on)
     after_day = after or today
-    before_day = before or latest_comparable(conn, participant_id, after_day) or after_day - timedelta(days=1)
-    m = metrics_by_day(conn, participant_id, [before_day, after_day])
-    a = amounts(conn, participant_id, [before_day, after_day])
+    if after_day <= date.min or after_day > today or (before is not None and before >= after_day):
+        raise AccessError(422, "invalid_date_range", "비교 날짜를 확인해 주세요.")
+    before_day = before or after_day - timedelta(days=1)
+    m = metrics_by_day(conn, participant, [before_day, after_day])
+    a = amounts(conn, participant, [before_day, after_day])
     b, f = m.get(before_day) or {}, m.get(after_day) or {}
     ready = is_comparable(m.get(before_day)) and is_comparable(m.get(after_day))
 
@@ -330,8 +339,9 @@ def change_detail(
 
     bd, ad = detail_day(before_day, today), detail_day(after_day, today)
     first = next((mid for metric, mid in METRIC_IDS.items() if status(metric) == "changed"), None)
+    has_comparison = any(status(metric) != "collecting" for metric in METRIC_IDS)
     headline = (f"{with_and(bd.name)} {HEADLINE_SUBJECT[first]} 달라졌어요." if first
-                else f"{with_and(bd.name)} 걸음이 비슷해요." if ready
+                else f"{with_and(bd.name)} 걸음이 비슷해요." if has_comparison
                 else "두 날을 비교하려면 걸음을 더 모아야 해요.")
 
     def spm_to_interval(spm):

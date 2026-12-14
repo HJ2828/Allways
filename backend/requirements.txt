@@ -1,6 +1,7 @@
 fastapi==0.166.0
 uvicorn==0.56.0
 psycopg[binary]==3.3.10
-# 점검용
 httpx==0.29.0
+openai==3.68.0
+# 점검용
 pytest==9.2.0

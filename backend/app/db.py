@@ -9,15 +9,16 @@ from collections.abc import Iterator
 from typing import Annotated
 
 import psycopg
-from fastapi import Depends, HTTPException, Path
+from fastapi import Depends, Path
 from psycopg.rows import dict_row
 
 from .config import settings
+from .auth import AccessError
 
 
 def get_conn() -> Iterator[psycopg.Connection]:
     if not settings.database_url:
-        raise HTTPException(status_code=503, detail="DATABASE_URL이 설정되지 않았습니다 (backend/.env).")
+        raise AccessError(503, "database_unavailable", "데이터베이스를 사용할 수 없습니다.")
     try:
         conn = psycopg.connect(
             settings.database_url,
@@ -25,8 +26,8 @@ def get_conn() -> Iterator[psycopg.Connection]:
             prepare_threshold=None,
             connect_timeout=5,
         )
-    except psycopg.OperationalError as error:
-        raise HTTPException(status_code=503, detail="DB에 연결하지 못했습니다.") from error
+    except (psycopg.OperationalError, psycopg.ProgrammingError) as error:
+        raise AccessError(503, "database_unavailable", "데이터베이스를 사용할 수 없습니다.") from error
     try:
         with conn:  # 예외 없이 끝나면 commit, 예외면 rollback
             yield conn
@@ -34,7 +35,7 @@ def get_conn() -> Iterator[psycopg.Connection]:
         conn.close()
 
 
-Conn = Annotated[psycopg.Connection, Depends(get_conn)]
+Conn = Annotated[psycopg.Connection, Depends(get_conn, scope="function")]
 # 가명 ID만 받습니다 (participants CHECK와 같은 규칙, REQ-07.2)
 ParticipantId = Annotated[str, Path(pattern=r"^P[0-9]{2,}$", examples=["P01"])]
 

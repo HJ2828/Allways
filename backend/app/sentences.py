@@ -70,12 +70,129 @@ def change_sentence(metric: str, change: str, base: str) -> str:
     return safe(CHANGE_PHRASES[(metric, change)].format(base=base))
 
 
+# ---------------------------------------------------------------- S-04 AI분석 카드 제목 (FR-AD-501, 피그마 S-04a AI분석)
+# "{a}", "{b}" = "12월 3일" 같은 날짜 글자. 숫자 기준은 새로 만들지 않고 위 CHANGE_THRESHOLDS를 씁니다.
+ANALYSIS_COLLECTING = "걸음을 모으고 있어요"
+ANALYSIS_AMOUNT_SAME = "{a}과 {b}은 비슷하게 걸었어요."
+ANALYSIS_AMOUNT = "{a}보다 {b}이 {parts} {word} 걸었어요."
+ANALYSIS_AMOUNT_SPLIT = "{a}보다 {b}이 {minutes}분 {minutes_word} 걸었고, {steps}걸음 {steps_word} 걸었어요."
+ANALYSIS_STRIKE = {
+    "up": "{a}보다 {b}에는 뒤꿈치부터 딛는 걸음이 늘었어요.",
+    "down": "{a}보다 {b}에는 뒤꿈치부터 딛는 걸음이 줄었어요.",
+    None: "{a}과 {b}은 뒤꿈치부터 딛는 걸음이 비슷해요.",
+}
+ANALYSIS_RHYTHM = {
+    "up": "{a}보다 {b}이 왼발로 디디는 시간이 더 길어졌어요.",
+    "down": "{a}보다 {b}이 오른발로 디디는 시간이 더 길어졌어요.",
+    None: "{a}과 {b}은 좌우 디디는 시간이 비슷해요.",
+}
+
+
+def day_label(day) -> str:
+    """date → "12월 3일" (0을 붙이지 않음)"""
+    return f"{day.month}월 {day.day}일"
+
+
+def amount_headline(a: str, b: str, minutes_diff: int, steps_diff: int) -> str:
+    """b날이 a날보다 걸은 시간(분)·걸음 수가 얼마나 더/덜인지. 둘 다 0이면 비슷하다고 말함."""
+    if minutes_diff == 0 and steps_diff == 0:
+        return safe(ANALYSIS_AMOUNT_SAME.format(a=a, b=b))
+    word = lambda diff: "더" if diff > 0 else "덜"  # noqa: E731
+    if minutes_diff * steps_diff < 0:  # 서로 반대 방향
+        return safe(ANALYSIS_AMOUNT_SPLIT.format(
+            a=a, b=b, minutes=abs(minutes_diff), minutes_word=word(minutes_diff),
+            steps=f"{abs(steps_diff):,}", steps_word=word(steps_diff)))
+    parts = []
+    if minutes_diff:
+        parts.append(f"{abs(minutes_diff)}분")
+    if steps_diff:
+        parts.append(f"{abs(steps_diff):,}걸음")
+    return safe(ANALYSIS_AMOUNT.format(a=a, b=b, parts=", ".join(parts), word=word(minutes_diff or steps_diff)))
+
+
+def strike_headline(a: str, b: str, heel_a: float, heel_b: float) -> str:
+    return safe(ANALYSIS_STRIKE[direction("heel_strike_percent", heel_b, heel_a)].format(a=a, b=b))
+
+
+def rhythm_headline(a: str, b: str, asymmetry_a: float, asymmetry_b: float) -> str:
+    """좌우 디딘 시간 차이((왼발-오른발)/평균×100)가 a날보다 b날에 왼발 쪽으로 커졌는지."""
+    return safe(ANALYSIS_RHYTHM[direction("contact_asymmetry_percent", asymmetry_b, asymmetry_a)].format(a=a, b=b))
+
+
+# ---------------------------------------------------------------- AI 요약 대체 문장 (FR-AD-504~506)
+# AI를 못 쓰거나 AI 답이 검증을 못 넘으면 이 문장을 씁니다. 숫자·날짜는 입력(집계값)에서만 가져옵니다.
+SUMMARY_TOMORROW = "내일도 편안한 걸음으로 걸어 보세요."
+SUMMARY_COLLECTING = "걸음을 모으고 있어요."
+SUMMARY_DAILY = "{label}에는 {parts} 걸었어요."
+SUMMARY_USUAL = " {message}."
+
+
+def _day_parts(day: dict) -> str:
+    parts = [f"{day['steps']:,}걸음"]
+    if day.get("walk_minutes") is not None:
+        parts.append(f"{day['walk_minutes']}분")
+    return ", ".join(parts)
+
+
+# 비교 방향 표현: 앞 날짜보다 뒤 날짜가 (up) 늘었어요 / (down) 줄었어요 / (same) 같았어요
+COMPARE_ITEMS = (  # (diff 키, 문구)  달라진 항목은 이 순서로 최대 2개만 씁니다
+    ("steps", "걸음 수가 {value:,}걸음 {word}"),
+    ("walk_minutes", "걷는 시간이 {value}분 {word}"),
+    ("heel_strike_pct", "먼저 닿는 곳이 {value}%p {word}"),
+)
+COMPARE_DIRECTION_WORD = {"up": "늘었", "down": "줄었"}
+COMPARE_ALL_SAME = "{a}과 {b}은 모두 같았어요."
+COMPARE_REST_SAME = "나머지는 같았어요"
+COMPARE_MAX_ITEMS = 2
+
+
+def summary_compare_lines(facts: dict) -> list[str]:
+    first, second = facts["days"]
+    a, b = first["label"], second["label"]
+    changed = [(template, facts["diff"][key]) for key, template in COMPARE_ITEMS
+               if facts["diff"][key]["direction"] in COMPARE_DIRECTION_WORD]
+    unchanged = [key for key, _ in COMPARE_ITEMS if facts["diff"][key]["direction"] == "same"]
+    if not changed:
+        return [safe(COMPARE_ALL_SAME.format(a=a, b=b)), safe(SUMMARY_TOMORROW)]
+    stems = [template.format(value=item["value"], word=COMPARE_DIRECTION_WORD[item["direction"]])
+             for template, item in changed[:COMPARE_MAX_ITEMS]]
+    # 같은 항목은 숫자 없이 "나머지는 같았어요"로 묶습니다 (달라진 항목이 3개면 2개만 쓰므로 묶지 않음)
+    unknown = any(facts["diff"][key]["direction"] is None for key, _ in COMPARE_ITEMS)  # 비교할 값이 없는 항목이 있으면 묶지 않음
+    if unchanged and not unknown and len(changed) <= COMPARE_MAX_ITEMS:
+        pieces = [stem + "고" for stem in stems] + [COMPARE_REST_SAME]
+    else:
+        pieces = [stem + "고" for stem in stems[:-1]] + [stems[-1] + "어요"]
+    return [safe(f"{a}보다 {b}에는 {', '.join(pieces)}."), safe(SUMMARY_TOMORROW)]
+
+
+def summary_daily_lines(facts: dict) -> list[str]:
+    day = facts["day"]
+    line = SUMMARY_DAILY.format(label=day["label"], parts=_day_parts(day))
+    if facts.get("usual_comparison"):
+        line += SUMMARY_USUAL.format(message=facts["usual_comparison"])
+    return [safe(line), safe(SUMMARY_TOMORROW)]
+
+
+def summary_home_line(facts: dict) -> list[str]:
+    day = facts["day"]
+    return [safe(SUMMARY_DAILY.format(label=day["label"], parts=_day_parts(day)))]
+
+
+def summary_collecting_lines(kind: str) -> list[str]:
+    """비교할 만큼 걸음이 모이지 않았을 때 (AI를 부르지 않음)."""
+    return [SUMMARY_COLLECTING] if kind == "home" else [SUMMARY_COLLECTING, safe(SUMMARY_TOMORROW)]
+
+
 ALL_TEMPLATES = (
     COMPARISON_MORE, COMPARISON_SIMILAR, COMPARISON_LESS, COMPARISON_COLLECTING,
     TITLE_LONGER_STANCE.format(side="왼발"), TITLE_LONGER_STANCE.format(side="오른발"),
     TITLE_HEEL_PERCENT.format(percent=74), TITLE_COLLECTING,
     NOTE_COLLECTING, NOTE_NO_FLAT_WALK, NOTE_SIMILAR, NOTE_SIMILAR_MY_WALK, SAFE_FALLBACK,
     *(t.format(base=b) for t in CHANGE_PHRASES.values() for b in ("평소", "내 걸음", "어제", "12월 3일")),
+    SUMMARY_TOMORROW, SUMMARY_COLLECTING, SUMMARY_DAILY.format(label="12월 3일", parts="3,200걸음, 41분"),
+    ANALYSIS_COLLECTING, ANALYSIS_AMOUNT_SAME.format(a="12월 3일", b="12월 17일"),
+    amount_headline("12월 3일", "12월 17일", 23, 2712), amount_headline("12월 3일", "12월 17일", -3, 300),
+    *(t.format(a="12월 3일", b="12월 17일") for t in (*ANALYSIS_STRIKE.values(), *ANALYSIS_RHYTHM.values())),
 )
 
 
