@@ -1,0 +1,309 @@
+"""AI 요약 (FR-AD-504~506, NFR-TS-019·020, NFR-DE-004).
+
+흐름: 집계값(facts) → 입력 해시 → 캐시(ai_summaries) 확인 → (없으면) OpenAI → 검증 → 규칙 문장 대체 → 저장.
+
+- 바깥(OpenAI)으로 나가는 것은 집계값 딕셔너리(날짜·걸음 수·걸은 분·뒤꿈치 착지 %·좌우 디딘 초·박자 간격 초)뿐입니다.
+  가명 ID·참여자 번호·원시값·기기 정보는 facts에 넣지 않고, 외부 호출 함수(ask_llm)는 facts 말고는 받지 않습니다.
+  참여자 번호(DB 내부 번호)는 캐시를 읽고 쓸 때만 씁니다.
+- 검증을 하나라도 못 넘으면 sentences.py의 규칙 문장으로 바꿉니다. 대체 이유는 fallback_reason에 남깁니다.
+- 서킷 브레이커: timeout·error가 연달아 2번 나면 config.json ai.cooldown_sec 동안 AI를 부르지 않고 바로 규칙 문장
+  (이유 disabled, 저장 안 함)을 줍니다. 성공(답을 받음) 1번이면 카운터를 0으로 돌립니다. 상태는 프로세스 메모리에만 둡니다.
+- 일시적인 실패(disabled · timeout · error)는 저장하지 않습니다. 저장하면 같은 입력이 영영 규칙 문장으로 고정됩니다
+  (런타임 역할은 UPDATE가 없고, 날짜가 지난 입력은 다시 바뀌지 않기 때문).
+- 로그에는 프롬프트·응답 전문이나 키를 남기지 않습니다. 길이·지연·대체 이유만 남깁니다.
+"""
+import hashlib
+import json
+import logging
+import re
+import threading
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from decimal import Decimal, InvalidOperation
+from functools import lru_cache
+
+from pydantic import BaseModel
+
+from . import sentences
+from .config import settings
+
+log = logging.getLogger("allways.ai_summary")
+_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="ai-summary")
+
+LINES = {"compare": 2, "daily": 2, "home": 1}
+FAILURE_LIMIT = 2  # 연달아 이만큼 실패하면 쿨다운
+# 일시적 실패는 저장하지 않는다 (위 설명). 저장하는 이유: number_mismatch · banned_word · format
+TRANSIENT = ("disabled", "timeout", "error")
+# sentences.FORBIDDEN_WORDS에 더해 의료·판단·평가 표현과 연령 명칭(AGENTS F8)을 막습니다.
+EXTRA_BANNED = (
+    "교정", "판단", "평가", "증상", "환자", "병원", "처방", "재활", "예방", "의심", "정상", "비정상",
+    "나빠", "나쁜", "좋아졌", "좋아져", "악화", "개선", "노인", "시니어",
+)
+
+SYSTEM_PROMPT = """당신은 걸음 기록을 알려 주는 도우미입니다. 입력은 JSON 하나이고, 거기에 있는 집계값만 근거로 씁니다.
+규칙
+- 한국어 존댓말 "~요" 체로 씁니다.
+- 줄 수: {lines_rule}
+- 줄은 줄바꿈으로만 나눕니다. 번호·머리표·따옴표·이모지·마크다운을 쓰지 않습니다.
+- 줄마다 {max_chars}자 이하로 씁니다.
+- 입력에 있는 숫자와 날짜(label의 "월 일")만 씁니다. 새 숫자를 만들거나 반올림·환산하지 않습니다. 두 날의 차이는 입력 값을 빼서 써도 됩니다.
+- 값이 null이면 그 값은 말하지 않습니다.
+- 진단·질환·치료·위험·낙상·근력·교정 같은 의료 표현과, 좋다·나쁘다·정상·개선 같은 판단·평가 표현을 쓰지 않습니다.
+- 사실을 담담하게 알려 주고, 마지막 줄은 부담 없는 걷기 제안이나 안내로 맺습니다."""
+LINES_RULE = {
+    "compare": "정확히 2줄. 1줄은 두 날을 비교한 사실, 2줄은 내일 걷기 제안.",
+    "daily": "정확히 2줄. 1줄은 하루 요약, 2줄은 내일 안내.",
+    "home": "정확히 1줄. 홈 화면 말풍선에 들어갈 짧은 한마디.",
+}
+
+
+class AiSummary(BaseModel):
+    text_lines: list[str]
+    source: str  # 'llm' | 'template'
+    prompt_version: str
+    created_at: datetime
+
+
+@dataclass
+class Request:
+    kind: str  # compare | daily | home
+    date_a: date
+    date_b: date | None
+    facts: dict | None  # None이면 비교할 만큼 걸음이 모이지 않은 날 (AI를 부르지 않음)
+
+
+# ---------------------------------------------------------------- 설정 · 입력 해시
+def ai_rules() -> dict:
+    return settings.rules["ai"]
+
+
+def enabled() -> bool:
+    return bool(settings.openai_api_key and settings.openai_model)
+
+
+def canonical(facts: dict) -> str:
+    return json.dumps(facts, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def input_sha256(facts: dict) -> str:
+    return hashlib.sha256(canonical(facts).encode("utf-8")).hexdigest()
+
+
+# ---------------------------------------------------------------- OpenAI 호출 (facts 말고는 받지 않음)
+@lru_cache(maxsize=2)
+def _client(api_key: str, timeout: float):
+    from openai import OpenAI  # 키가 없으면 불러오지 않음
+    return OpenAI(api_key=api_key, timeout=timeout, max_retries=0)
+
+
+def ask_llm(kind: str, facts: dict) -> tuple[str, dict]:
+    """(답 문장, 토큰 사용량). 사용량은 숫자만 남깁니다."""
+    rules = ai_rules()
+    system = SYSTEM_PROMPT.format(lines_rule=LINES_RULE[kind], max_chars=rules["max_chars"])
+    options = {"max_completion_tokens": rules["max_completion_tokens"]}
+    if rules.get("reasoning_effort"):  # 모델이 지원하는 값만 config.json에 둡니다 (비우면 보내지 않음)
+        options["reasoning_effort"] = rules["reasoning_effort"]
+    reply = _client(settings.openai_api_key, float(rules["timeout_sec"])).chat.completions.create(
+        model=settings.openai_model, store=False, **options,
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": canonical(facts)}],
+    )
+    usage = getattr(reply, "usage", None)
+    details = getattr(usage, "completion_tokens_details", None)
+    tokens = {"input": getattr(usage, "prompt_tokens", None), "output": getattr(usage, "completion_tokens", None),
+              "reasoning": getattr(details, "reasoning_tokens", None)}
+    return reply.choices[0].message.content or "", tokens
+
+
+# ---------------------------------------------------------------- 서킷 브레이커 · 대체 횟수 (프로세스 메모리)
+_lock = threading.Lock()
+_breaker = {"failures": 0, "open_until": 0.0}
+_fallbacks: Counter = Counter()
+
+
+def _clock() -> float:  # 시험에서 가짜 시계로 바꿉니다
+    return time.monotonic()
+
+
+def reset_breaker() -> None:
+    with _lock:
+        _breaker.update(failures=0, open_until=0.0)
+        _fallbacks.clear()
+
+
+def breaker_open() -> bool:
+    with _lock:
+        return _clock() < _breaker["open_until"]
+
+
+def _record_call(failed: bool) -> None:
+    """AI에서 답을 받으면 성공, timeout·error면 실패. 검증에 걸린 것은 호출 자체는 성공입니다."""
+    with _lock:
+        if not failed:
+            _breaker["failures"] = 0
+            return
+        _breaker["failures"] += 1
+        if _breaker["failures"] >= FAILURE_LIMIT:
+            _breaker["open_until"] = _clock() + float(ai_rules()["cooldown_sec"])
+
+
+def _count_fallback(reason: str) -> None:
+    with _lock:
+        _fallbacks[reason] += 1
+        totals = dict(sorted(_fallbacks.items()))
+    log.info("ai_summary fallback_totals=%s", totals)  # 이유별 누적 횟수만
+
+
+# ---------------------------------------------------------------- 검증
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+DATE_TEXT = re.compile(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일")
+
+
+def _decimal(text) -> Decimal | None:
+    try:
+        return Decimal(str(text).replace(",", ""))
+    except InvalidOperation:
+        return None
+
+
+def _numbers_in(value) -> set[Decimal]:
+    if isinstance(value, bool):
+        return set()
+    if isinstance(value, (int, float)):
+        return {Decimal(str(value))}
+    if isinstance(value, dict):
+        return set().union(*(_numbers_in(v) for v in value.values())) if value else set()
+    if isinstance(value, list):
+        return set().union(*(_numbers_in(v) for v in value)) if value else set()
+    return set()
+
+
+def allowed_dates(facts: dict) -> set[tuple[int, int]]:
+    """입력의 날짜("12월 3일" 형식 label)."""
+    days = facts.get("days") or [facts["day"]]
+    return {(int(m), int(d)) for day in days for m, d in DATE_TEXT.findall(day["label"])}
+
+
+def allowed_numbers(facts: dict) -> set[Decimal]:
+    """허용 숫자 = 입력(facts)에 적힌 숫자 그대로 + 입력 날짜의 월·일. 차이값은 입력의 diff 필드에 미리 들어 있습니다."""
+    allowed = _numbers_in(facts)
+    for month, day in allowed_dates(facts):
+        allowed |= {Decimal(month), Decimal(day)}
+    return allowed
+
+
+def validate(kind: str, text: str, facts: dict) -> tuple[list[str] | None, str | None]:
+    """(줄 목록, None) 또는 (None, 대체 이유). 줄 수·길이 위반은 'format'."""
+    lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
+    if len(lines) != LINES[kind] or any(len(line) > ai_rules()["max_chars"] for line in lines):
+        return None, "format"
+    joined = " ".join(lines)
+    if not sentences.is_allowed(joined) or any(word in joined for word in EXTRA_BANNED):
+        return None, "banned_word"
+    if {(int(m), int(d)) for m, d in DATE_TEXT.findall(joined)} - allowed_dates(facts):
+        return None, "number_mismatch"
+    allowed = allowed_numbers(facts)
+    for token in NUMBER.findall(joined):
+        number = _decimal(token)
+        if number is None or number not in allowed:
+            return None, "number_mismatch"
+    return lines, None
+
+
+def template_lines(kind: str, facts: dict) -> list[str]:
+    if kind == "compare":
+        return sentences.summary_compare_lines(facts)
+    return sentences.summary_daily_lines(facts) if kind == "daily" else sentences.summary_home_line(facts)
+
+
+# ---------------------------------------------------------------- 캐시 읽기·쓰기 (참여자 번호는 여기서만 씀)
+KEY = """participant_id=%s AND kind=%s AND date_a=%s AND date_b IS NOT DISTINCT FROM %s
+         AND input_sha256=%s AND prompt_version=%s"""
+
+
+def _read(conn, participant_id: int, request: Request, digest: str) -> AiSummary | None:
+    row = conn.execute(
+        f"SELECT summary_text, source, prompt_version, created_at FROM public.ai_summaries WHERE {KEY}",
+        (participant_id, request.kind, request.date_a, request.date_b, digest, ai_rules()["prompt_version"]),
+    ).fetchone()
+    if not row:
+        return None
+    return AiSummary(text_lines=row["summary_text"].split("\n"), source=row["source"],
+                     prompt_version=row["prompt_version"], created_at=row["created_at"])
+
+
+def _write(conn, participant_id: int, request: Request, digest: str, lines: list[str], source: str,
+           reason: str | None, latency_ms: int | None) -> None:
+    conn.execute(
+        """INSERT INTO public.ai_summaries (participant_id, kind, date_a, date_b, input_sha256, prompt_version,
+                                            model, source, fallback_reason, summary_text, latency_ms)
+           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
+        (participant_id, request.kind, request.date_a, request.date_b, digest, ai_rules()["prompt_version"],
+         (settings.openai_model or "none")[:40], source, reason, "\n".join(lines), latency_ms),
+    )
+
+
+# ---------------------------------------------------------------- 진입점
+def summaries_for(conn, participant_id: int, requests: list[Request]) -> list[AiSummary]:
+    """요청마다 요약 하나. 캐시에 없는 것은 OpenAI를 한꺼번에 불러 제한 시간(timeout_sec) 안에 모읍니다."""
+    rules = ai_rules()
+    version = rules["prompt_version"]
+    results: list[AiSummary | None] = [None] * len(requests)
+    pending: list[tuple[int, str, object]] = []
+    started = time.monotonic()
+
+    for index, request in enumerate(requests):
+        if request.facts is None:  # 걸음이 모자람: AI도 저장도 없음
+            results[index] = AiSummary(text_lines=sentences.summary_collecting_lines(request.kind),
+                                       source="template", prompt_version=version, created_at=_now())
+            continue
+        digest = input_sha256({"kind": request.kind, **request.facts})
+        cached = _read(conn, participant_id, request, digest)
+        if cached:
+            results[index] = cached
+        elif enabled() and not breaker_open():
+            pending.append((index, digest, _pool.submit(ask_llm, request.kind, {"kind": request.kind, **request.facts})))
+        else:
+            _finish(conn, participant_id, requests[index], digest, results, index, None, "disabled", None)
+
+    deadline = started + float(rules["timeout_sec"])
+    for index, digest, future in pending:
+        request, text, reason, tokens = requests[index], "", None, {}
+        try:
+            text, tokens = future.result(timeout=max(0.0, deadline - time.monotonic()))
+        except FutureTimeout:
+            future.cancel()
+            reason = "timeout"
+        except Exception as error:  # noqa: BLE001  (OpenAI의 시간 초과도 여기로 옴. 메시지는 로그에 남기지 않음)
+            reason = "timeout" if "Timeout" in type(error).__name__ else "error"
+        _record_call(failed=reason is not None)
+        latency = int((time.monotonic() - started) * 1000)
+        lines = None
+        if reason is None:
+            lines, reason = validate(request.kind, text, {"kind": request.kind, **request.facts})
+        log.info("ai_summary kind=%s source=%s reason=%s latency_ms=%d chars=%d tokens_in=%s tokens_out=%s tokens_reasoning=%s",
+                 request.kind, "llm" if lines else "template", reason, latency, len(text),
+                 tokens.get("input"), tokens.get("output"), tokens.get("reasoning"))
+        _finish(conn, participant_id, request, digest, results, index, lines, reason, latency)
+    return results  # type: ignore[return-value]
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _finish(conn, participant_id, request, digest, results, index, llm_lines, reason, latency) -> None:
+    lines = llm_lines or template_lines(request.kind, request.facts)
+    source = "llm" if llm_lines else "template"
+    if reason:
+        _count_fallback(reason)
+    if reason in TRANSIENT:  # 저장하지 않고 이번 응답에만 씀
+        results[index] = AiSummary(text_lines=lines, source=source,
+                                   prompt_version=ai_rules()["prompt_version"], created_at=_now())
+        return
+    _write(conn, participant_id, request, digest, lines, source, reason, latency)
+    # 동시에 같은 요청이 들어와 이미 저장돼 있으면 먼저 저장된 것을 돌려줍니다 (ON CONFLICT DO NOTHING 뒤 다시 읽기)
+    results[index] = _read(conn, participant_id, request, digest) or AiSummary(
+        text_lines=lines, source=source, prompt_version=ai_rules()["prompt_version"], created_at=_now())

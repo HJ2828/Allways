@@ -11,30 +11,54 @@ from datetime import date, datetime, time, timedelta
 from typing import Annotated
 
 import psycopg
-from fastapi import FastAPI, Query, Response
+from fastapi import Depends, FastAPI, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from .config import settings
+from .auth import AccessError
+from .participant_access import block_legacy_contract, router as participant_router
+from . import analysis, change_notices, demo_runs, game_results, hourly_walk, intake, measurement_profiles, outings, participant_lifecycle, participant_reports, record_deletion, today_walk
 from .db import Conn, ParticipantId, ensure_participant
 from . import sentences
 from .change import router as change_router
-from .family import router as family_router
 from .records import my_walk_as_usual
 from .records import router as records_router
-from .sync import router as sync_router
 
-app = FastAPI(title="ALLWays API", version="0.4.0")
+app = FastAPI(title="ALLWays API", version="5.3")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Content-Type"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-Operator-Authorization"],
 )
-app.include_router(sync_router)
-app.include_router(records_router)
+legacy_guard = [Depends(block_legacy_contract)]
+app.include_router(participant_router)
+app.include_router(records_router, dependencies=legacy_guard)
 app.include_router(change_router)
-app.include_router(family_router)
+
+@app.exception_handler(AccessError)
+def participant_access_error(_request: Request, error: AccessError) -> JSONResponse:
+    headers = {"Cache-Control": "no-store"}
+    if error.status == 401:
+        headers["WWW-Authenticate"] = "Bearer"
+    return JSONResponse(
+        status_code=error.status,
+        content={"error": {"code": error.code, "message": error.message}},
+        headers=headers,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+def invalid_request(_request: Request, _error: RequestValidationError) -> JSONResponse:
+    # Pydantic's default response can reflect credentials or prohibited raw inputs.
+    return JSONResponse(
+        status_code=422,
+        content={"error": {"code": "invalid_input", "message": "입력값을 확인해 주세요."}},
+        headers={"Cache-Control": "no-store"},
+    )
 
 # 기준 날짜(한국 날짜). 비우면 서버의 오늘. 시연·점검용으로만 넘깁니다.
 OnDate = Annotated[date | None, Query(alias="date")]
@@ -125,7 +149,6 @@ def get_config() -> dict:
 
 
 # ---------------------------------------------------------------- S-03 오늘의 걸음
-@app.get("/api/participants/{participant_id}/walks/today")
 def get_today_walk(participant_id: ParticipantId, conn: Conn, on: OnDate = None) -> TodayWalk | None:
     """오늘(한국 날짜) daily_walks 한 행 + 비교 문장. 기록이 없으면 null."""
     today = seoul_today(conn)
@@ -189,7 +212,6 @@ def build_observation(conn: psycopg.Connection, participant_id: str, day: date, 
     return Observation(title=obs.title, note=obs.note)
 
 
-@app.get("/api/participants/{participant_id}/walks/week")
 def get_week_walks(participant_id: ParticipantId, conn: Conn, on: OnDate = None) -> list[WeekDay]:
     """이번 주 월~일 7칸. 유효 걸음이 1걸음 이상 있는 날이 걸은 날."""
     today = on or seoul_today(conn)
@@ -205,7 +227,6 @@ def get_week_walks(participant_id: ParticipantId, conn: Conn, on: OnDate = None)
     return [WeekDay(date=d, walked=d in walked, is_today=d == today) for d in days]
 
 
-@app.get("/api/participants/{participant_id}/analysis-progress")
 def get_analysis_progress(participant_id: ParticipantId, conn: Conn, on: OnDate = None) -> AnalysisProgress:
     """오늘 양발 유효 걸음 수 (daily_walks와 같은 기준: 유효 + 앉아 있기 제외)."""
     day = on or seoul_today(conn)
@@ -218,47 +239,3 @@ def get_analysis_progress(participant_id: ParticipantId, conn: Conn, on: OnDate 
         (participant_id, settings.data_source, day),
     ).fetchone()
     return AnalysisProgress(**row, required_steps=settings.required_steps_per_side)
-
-
-# ---------------------------------------------------------------- S-10 가족과 나누기
-@app.get("/api/participants/{participant_id}/share-settings")
-def get_share_settings(participant_id: ParticipantId, conn: Conn) -> ShareSettings:
-    """저장한 적이 없으면 모두 false (TBL-10 기본값)."""
-    row = conn.execute(
-        "select share_steps, share_walk_days, share_different_days from share_settings"
-        " where participant_id = %s",
-        (participant_id,),
-    ).fetchone()
-    return ShareSettings.model_validate(row) if row else ShareSettings(
-        share_steps=False, share_walk_days=False, share_different_days=False
-    )
-
-
-@app.put("/api/participants/{participant_id}/share-settings")
-def save_share_settings(participant_id: ParticipantId, body: ShareSettings, conn: Conn) -> ShareSettings:
-    """저장하고 events에 share_changed를 남깁니다 (DB 설계 5절)."""
-    ensure_participant(conn, participant_id)
-    conn.execute(
-        "insert into share_settings (participant_id, source, share_steps, share_walk_days, share_different_days)"
-        " values (%s, %s, %s, %s, %s)"
-        " on conflict (participant_id) do update set"
-        "   share_steps = excluded.share_steps,"
-        "   share_walk_days = excluded.share_walk_days,"
-        "   share_different_days = excluded.share_different_days,"
-        "   updated_at = now()",
-        (participant_id, settings.data_source, body.share_steps, body.share_walk_days, body.share_different_days),
-    )
-    conn.execute(
-        "insert into events (event_id, participant_id, source, occurred_at, type, detail)"
-        " values (%s, %s, %s, now(), 'share_changed', %s)",
-        (uuid.uuid4(), participant_id, settings.data_source, json.dumps(body.model_dump())),
-    )
-    return body
-
-
-# ---------------------------------------------------------------- S-01 내 기록 지우기
-@app.delete("/api/participants/{participant_id}/records", status_code=204)
-def delete_records(participant_id: ParticipantId, conn: Conn) -> Response:
-    """participants 한 줄을 지우면 그 사람의 모든 기록이 함께 지워집니다 (REQ-07.2, 점검 [8])."""
-    conn.execute("delete from participants where participant_id = %s", (participant_id,))
-    return Response(status_code=204)

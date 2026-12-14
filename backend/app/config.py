@@ -2,7 +2,7 @@
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
@@ -31,6 +31,14 @@ class Settings:
     max_steps_per_batch: int
     max_events_per_batch: int
     rules: dict  # config.json 전체
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
+    consent_version: str = ""
+    change_notice_secret: str = ""
+    demo_asset_ids: frozenset[str] = frozenset()
+    deletion_challenge_secret: str = ""
+    openai_api_key: str = field(default="", repr=False)  # 로그·repr에 나오지 않게
+    openai_model: str = ""
 
 
 def load_rules() -> dict:
@@ -59,6 +67,14 @@ def load_settings() -> Settings:
         max_steps_per_batch=rules["sync"]["max_steps_per_batch"],
         max_events_per_batch=rules["sync"]["max_events_per_batch"],
         rules=rules,
+        supabase_url=os.environ.get("SUPABASE_URL", ""),
+        supabase_publishable_key=os.environ.get("SUPABASE_PUBLISHABLE_KEY", ""),
+        consent_version=os.environ.get("VISITOR_CONSENT_VERSION", ""),
+        change_notice_secret=os.getenv("CHANGE_NOTICE_SECRET", ""),
+        deletion_challenge_secret=os.getenv("DELETION_CHALLENGE_SECRET", ""),
+        openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
+        openai_model=os.getenv("OPENAI_MODEL", "").strip(),
+        demo_asset_ids=frozenset(asset.strip() for asset in os.getenv("DEMO_ASSET_IDS", "").split(",") if asset.strip()),
     )
 
 
