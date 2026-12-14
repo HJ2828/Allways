@@ -1,5 +1,14 @@
 # 공통 컴포넌트
 
+## Ieumi · iPhone/iPad 투명 WebM 대응
+
+- iOS의 Chrome(CriOS)·Safari·Firefox·Edge·인앱 웹뷰와 데스크톱 모드 iPad는 공통 `Ieumi`에서 사용자 제공 v6의 모션별 투명 애니메이션 WebP를 사용합니다. `canPlayType`의 VP9 재생 가능 응답만으로 알파 지원을 판단하지 않습니다.
+- macOS Safari와 WebM 재생 실패도 같은 WebP 대체 경로를 사용합니다. 지원되는 데스크톱·Android 브라우저에서는 WebM을 계속 재생합니다. 원본 WebM·PNG와 기존 props는 변경하지 않습니다.
+- `ieumiVideoSupport.js`에서 플랫폼과 영상 디코딩 지원을 판별하고, `ieumiVideoSupport.test.js`에서 iPhone Chrome·데스크톱 모드 iPad 등의 분기를 검증합니다.
+- WebP는 `IeumiWebp`가 원본 프레임 시간·좌표·알파 합성·이전 프레임 지우기를 적용해 Canvas에 재생합니다. `loop`, `paused`, `holdAt`, `reverse`, `reverseRate`, `onEnded`를 지원하므로 발 들기·자세 유지·자전거 일시정지·연결 모션 전환을 유지합니다. Safari의 미지원 ImageDecoder나 별도 라이브러리는 사용하지 않습니다.
+- 프레임은 현재 표시 크기(최대 360px)로 해당 컴포넌트 수명 동안만 보관합니다. 처음부터 일시정지된 숨은 모션은 재생 시 준비합니다. 이탈 시 fetch·디코딩·타이머·RAF를 취소하고 프레임 참조를 해제합니다.
+- WebP 준비에 실패하거나 15초를 초과하면 기존 투명 PNG로 대체합니다. PNG 대체 시 연결 모션 전환은 기존 `IeumiSwitch`의 6초 안전 타이머를 사용합니다. 발 들기·자세 흐름도 기존 화면의 대체 타이머를 유지합니다.
+
 ## HourlyActivityChart · 1시간 단위 활동 그래프
 
 AI리포트의 활동 막대 높이는 `--report-activity-bar-height`(36px)를 사용하며 기존 걸음 리듬 막대 높이(10px)와 분리됩니다. 하단 홈 탭은 같은 주소를 다시 누른 경우에도 오늘 기록으로 초기화하고 화면 맨 위로 이동합니다.
