@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+import { getParticipantContext, subscribeParticipant } from '../api/session.js';
 import { Link, useLocation } from 'react-router';
 import { ROUTES } from '../app/routes.js';
 import { getGameResumePath } from '../hooks/gameResume.js';
@@ -17,10 +19,22 @@ const TABS = [
 function BottomNav({ badgeCount }) {
   const { pathname, search } = useLocation();
   const resumePath = getGameResumePath();
+  const participant = useSyncExternalStore(
+    subscribeParticipant,
+    getParticipantContext,
+  );
+  const tabs =
+    participant?.participantType === 'visitor'
+      ? TABS.filter((tab) => tab.to !== ROUTES.CHANGE)
+      : TABS;
 
   return (
-    <nav className={styles.nav} aria-label="하단 탭">
-      {TABS.map(({ label, to: tabPath, icon, hasBadge }) => {
+    <nav
+      className={styles.nav}
+      data-visitor={participant?.participantType === 'visitor'}
+      aria-label="하단 탭"
+    >
+      {tabs.map(({ label, to: tabPath, icon, hasBadge }) => {
         // 하던 게임 화면 안에서 누르면 지금 화면 그대로 (진행이 처음으로 돌아가지 않게)
         let to = tabPath;
         if (tabPath === ROUTES.GAME && resumePath) {
