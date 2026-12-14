@@ -130,7 +130,8 @@ try:
     env["ALLWAYS_RUNTIME_TEST_DSN"]=runtime_dsn
     env["DATABASE_URL"]=runtime_dsn
     env.pop("TEST_DATABASE_URL",None)
-    result=subprocess.run([sys.executable,"-m","pytest","-q","-p","no:cacheprovider","tests/test_participant_access.py","tests/test_sentences.py","tests/test_visitor_freshness.py","tests/test_change_decision.py","tests/test_approved_20261214.py","tests/test_ai_schema_v55.py","tests/test_analysis.py","tests/test_ai_summary.py"],env=env)
+    env.pop("ALLWAYS_REAL_OPENAI",None)  # 일반 시험은 실제 OpenAI 플래그를 물려받지 않음 (수동 확인 하위 프로세스에만 따로 넣음)
+    result=subprocess.run([sys.executable,"-m","pytest","-q","-p","no:cacheprovider","tests/test_participant_access.py","tests/test_sentences.py","tests/test_visitor_freshness.py","tests/test_change_decision.py","tests/test_approved_20261214.py","tests/test_ai_schema_v55.py","tests/test_analysis.py","tests/test_ai_summary.py","tests/test_real_openai_guard.py"],env=env)
     if result.returncode == 0:
         with psycopg.connect(dsn,autocommit=True) as owner:
             try:

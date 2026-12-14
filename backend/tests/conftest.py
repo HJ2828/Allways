@@ -12,8 +12,9 @@ def ai_summary_reset():
 
 
 @pytest.fixture(autouse=True)
-def no_real_openai(monkeypatch):
-    if os.getenv("ALLWAYS_REAL_OPENAI") == "1":  # manual_real_openai.py만 이 값으로 실행합니다 (러너 참고)
+def no_real_openai(monkeypatch, request):
+    # 수동 확인 파일(manual_real_openai.py)에서만, 그리고 ALLWAYS_REAL_OPENAI=1일 때만 막지 않습니다.
+    if os.getenv("ALLWAYS_REAL_OPENAI") == "1" and request.node.path.name == "manual_real_openai.py":
         ai_summary_reset()
         return
     from app import ai_summary

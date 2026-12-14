@@ -1,5 +1,6 @@
 """수동 확인: backend/.env의 OPENAI_API_KEY·OPENAI_MODEL로 실제 OpenAI를 부릅니다 (비용 발생).
-러너를 ALLWAYS_REAL_OPENAI=1로 돌릴 때만 실행됩니다. 결과는 ALLWAYS_G_OUT 파일에 JSON으로 씁니다 (키는 쓰지 않음).
+사용자 승인을 받은 뒤에만 돌립니다. ALLWAYS_REAL_OPENAI=1 과 ALLWAYS_REAL_OPENAI_MAX_CALLS=<승인된 최대 호출 수>가 모두 있어야 하고,
+예정 호출 수가 상한을 넘으면 아무것도 부르지 않고 거부합니다 (real_openai_guard.py). 결과는 ALLWAYS_G_OUT 파일에 JSON으로 씁니다 (키는 쓰지 않음).
 파일 이름이 test_로 시작하지 않아 평소 pytest에는 잡히지 않습니다."""
 import json
 import os
@@ -10,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+import real_openai_guard as guard
 from app import ai_summary
 from test_analysis import TODAY, Walker, db, register, steps_of, strikes  # noqa: F401
 
@@ -46,7 +48,23 @@ def seed(client, operator, pseudonym):
     return pairs
 
 
-def test_real_openai_report(db):  # noqa: F811
+def planned_calls() -> int:
+    """이 확인이 부를 예정 호출 수: 비교 5쌍 + 하루 3 + 홈 3 (같은 입력을 다시 부르는 캐시 확인은 호출이 아님)."""
+    return len(CASES) + 3 + 3
+
+
+@pytest.fixture(autouse=True)
+def approved_budget():
+    """DB를 만들기 전에(autouse가 먼저 실행됨) 승인된 상한을 확인합니다. 없거나 모자라면 여기서 중단."""
+    try:
+        max_calls = guard.read_max_calls(os.environ)
+        guard.check_plan(planned_calls(), max_calls)
+    except guard.GuardError as error:
+        pytest.fail(f"실행 거부: {error}", pytrace=False)
+    return max_calls
+
+
+def test_real_openai_report(approved_budget, db):  # noqa: F811
     assert ai_summary.enabled(), "backend/.env의 OPENAI_API_KEY·OPENAI_MODEL이 필요합니다"
     if os.getenv("ALLWAYS_G_EFFORT"):  # config.json은 건드리지 않고 이 실행에서만 추론 강도를 바꿔 봅니다
         rules = {**ai_summary.settings.rules, "ai": {**ai_summary.ai_rules(), "reasoning_effort": os.environ["ALLWAYS_G_EFFORT"]}}
@@ -59,19 +77,7 @@ def test_real_openai_report(db):  # noqa: F811
     calls = []
     original = ai_summary.ask_llm
 
-    def recorded(kind, facts):
-        record = {"kind": kind, "ms": None, "facts": facts}  # 호출을 시작할 때 자리를 만들어 두고, 끝나면 같은 자리를 채웁니다 (늦게 끝나도 섞이지 않음)
-        calls.append(record)
-        started = time.monotonic()
-        try:
-            text, tokens = original(kind, facts)
-        except Exception as error:  # 메시지에는 키 일부가 섞일 수 있어 종류와 상태 코드만 남김
-            record.update(ms=int((time.monotonic() - started) * 1000), error=type(error).__name__,
-                          status=getattr(error, "status_code", None))
-            raise
-        record.update(ms=int((time.monotonic() - started) * 1000), tokens=tokens)
-        return text, tokens
-
+    recorded = guard.capped_recorder(original, calls, approved_budget)
     ai_summary.ask_llm = recorded
     rejected = []  # 수동 확인 파일에만 거절된 원문을 남김 (서버 로그에는 남기지 않음)
     original_validate = ai_summary.validate
@@ -87,6 +93,7 @@ def test_real_openai_report(db):  # noqa: F811
     plan = [("compare", {"date_a": a.isoformat(), "date_b": b.isoformat()}) for _, a, b in pairs]
     plan += [("daily", {"date": b.isoformat(), "kind": "daily"}) for _, _, b in pairs[:3]]
     plan += [("home", {"date": b.isoformat(), "kind": "home"}) for _, _, b in pairs[:3]]
+    assert len(plan) == planned_calls()
     results = []
     try:
         for kind, params in plan:
@@ -111,8 +118,10 @@ def test_real_openai_report(db):  # noqa: F811
     finally:
         ai_summary.ask_llm = original
         ai_summary.validate = original_validate
+        print("\n" + guard.format_summary(guard.summarize(calls)))  # 실제 호출 수·토큰·예상 비용
     out = {"model": ai_summary.settings.openai_model, "reasoning_effort": ai_summary.ai_rules().get("reasoning_effort"),
            "max_completion_tokens": ai_summary.ai_rules()["max_completion_tokens"], "results": results, "cache": cache,
-           "fallback_totals": dict(ai_summary._fallbacks), "rejected": rejected}
+           "fallback_totals": dict(ai_summary._fallbacks), "rejected": rejected,
+           "summary": guard.summarize(calls)}
     Path(os.environ["ALLWAYS_G_OUT"]).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     assert all(r["http"] == 200 for r in results)
