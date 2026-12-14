@@ -4,7 +4,7 @@
 
 ## 0. 먼저 알아둘 것
 
-- **화면은 아직 서버를 부르지 않습니다.** `frontend/src/api/`는 가짜 데이터(`mocks/`)만 읽습니다. `VITE_API_BASE_URL`을 넣어도 화면 동작은 바뀌지 않습니다(주소를 읽는 자리 `src/api/serverUrl.js`만 준비됨). 그래서 배포 후 확인의 "로그인·걸음 업로드·S-04 비교·AI 요약"은 **서버 API를 직접 호출해서** 확인합니다(5절). 화면과 서버를 잇는 작업은 별도입니다.
+- **화면은 `VITE_API_BASE_URL`이 있을 때만 서버를 씁니다** (F3, `frontend/src/api/transport.js`). 없으면 가짜 데이터(`mocks/`)로 열립니다. 서버 모드에서 연결되는 화면은 S-03 홈, S-04 AI분석·변화, S-08 오늘의 AI 리포트입니다. 걸음 업로드(`sync`)·게임 결과·기기 화면은 아직 서버에 연결되지 않아 5절에서 서버 API를 직접 호출해 확인합니다.
 - 원격 Supabase는 v5.5까지 적용됐습니다(2026-12-14). 전용 DB 역할(`allways_api`)은 아직 없어서 서버는 `postgres` 소유자 계정으로 접속합니다 (`../04_구현_실행_계획.md` 끝의 "원격 적용 기록").
 - 서버 워커는 1개입니다. AI 하루 호출 상한(300)과 서킷 브레이커가 프로세스 메모리에 있어서, 컨테이너 수(scale)를 2 이상으로 올리면 상한이 컨테이너 수만큼 늘어납니다.
 
@@ -70,7 +70,11 @@ Amplify 콘솔 > Hosting > Environment variables:
 
 | 이름 | 값 |
 | --- | --- |
-| `VITE_API_BASE_URL` | 2-5의 Lightsail 기본 주소 (끝의 `/` 없이). 공개되는 값이라 키를 넣지 않습니다 |
+| `VITE_API_BASE_URL` | 2-5의 Lightsail 기본 주소 (끝의 `/` 없이, `https://`로 시작) |
+| `VITE_SUPABASE_URL` | Supabase 프로젝트 주소 `https://<프로젝트>.supabase.co` (화면이 이 주소가 아니면 로그인을 거부함) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable 키 (`sb_publishable_`로 시작). secret·service_role 키는 넣지 않습니다 |
+
+세 값은 모두 브라우저에 공개됩니다. OpenAI 키·DB 주소·DB 비밀번호는 넣지 않습니다. 서버 주소를 넣으면 화면 첫머리에 시연자 로그인(이메일·비밀번호)이 나옵니다.
 
 환경변수를 바꾸면 **다시 빌드**해야 반영됩니다 (Vite가 빌드할 때 값을 코드에 넣기 때문).
 
@@ -96,9 +100,9 @@ Amplify 콘솔 > Hosting > Rewrites and redirects > Manage redirects > Add rewri
 
 1. **서버 `ALLOWED_ORIGINS`에 Amplify 주소 넣기.** Lightsail 콘솔 > 배포 > 환경변수에서 `ALLOWED_ORIGINS`를 `https://<브랜치>.<앱ID>.amplifyapp.com`으로 수정하고 다시 배포합니다. 끝에 `/`를 붙이면 일치하지 않습니다. 도메인을 나중에 붙이면 쉼표로 추가합니다.
 2. **Supabase Auth URL 설정.** 지금 코드 기준으로는 **서버가 토큰을 받아 Supabase `/auth/v1/user`로 확인만** 합니다 (`backend/app/auth.py`). 화면에는 아직 Supabase 로그인 코드가 없어서, 로그인 방식(이메일 링크·OAuth·익명 등)이 정해지지 않았습니다. 정리하면:
-   - 이메일 링크·소셜 로그인처럼 **로그인 뒤 화면으로 되돌아오는 방식**을 쓰면 Supabase 대시보드 Authentication > URL Configuration의 **Site URL**과 **Redirect URLs**에 Amplify 주소를 넣어야 합니다.
-   - 익명 로그인이나 이메일+비밀번호처럼 되돌아오는 주소가 없는 방식은 넣지 않아도 됩니다.
-   - **[확인 필요]** 로그인 방식이 정해지면 위에 맞춰 결정합니다. (Supabase 대시보드 설정은 이번에 건드리지 않았습니다.)
+   - F3 화면의 로그인은 **이메일+비밀번호**(시연자, `token?grant_type=password`)와 **익명 가입**(체험자, `signup`)이고, 로그인 뒤 화면으로 되돌아오는 방식(이메일 링크·소셜)은 없습니다. 그래서 **Site URL·Redirect URLs에 Amplify 주소를 넣지 않아도 됩니다.** (Supabase 대시보드 설정은 이번에 건드리지 않았습니다.)
+   - 대신 Supabase에서 **이메일 로그인이 켜져 있고 시연자 계정이 만들어져 있어야** 하고, 체험자 로그인을 쓰려면 **익명 로그인(Anonymous sign-ins)** 도 켜야 합니다 **[확인 필요]**.
+   - 체험자 로그인은 서버의 `VISITOR_CONSENT_VERSION`과 승인된 동의 문구가 있어야 하며, 지금 화면에는 시연자 로그인만 보입니다 (`docs/jiwonmarch-design/F3_실서버_연결.md` DEC-F3-01).
 3. **배포 브랜치와 낚시(S09-fishing) 변경.** Amplify는 GitHub에 올라간 커밋만 빌드하므로, 내 PC에서 커밋하지 않은 낚시 변경은 섞이지 않습니다. 섞일 위험은 PR 때 `git add .`로 함께 올리는 경우입니다. 제안: ① 지금처럼 경로를 하나씩 지정해서 add하고, ② 배포는 PR이 병합된 `main`에서만 합니다(작업 브랜치를 직접 연결하지 않음). ③ 낚시는 담당자(양민주)의 별도 PR로 병합된 뒤에만 배포에 들어갑니다. 급하게 먼저 올려야 하면 `main`에서 `deploy/minjuyang726/first` 브랜치를 새로 따서 필요한 PR만 병합해 연결할 수 있습니다.
 
 ## 5. 배포 후 확인 체크리스트
@@ -117,7 +121,7 @@ Amplify 콘솔 > Hosting > Rewrites and redirects > Manage redirects > Add rewri
 | 안드로이드 크롬 블루투스 | 안드로이드 크롬으로 Amplify 주소(HTTPS) 접속 → 기기 연결 | 기기 선택창이 뜸 | ☐ |
 
 - 블루투스는 HTTPS 주소에서만 동작하므로 Amplify 기본 주소(HTTPS)로 확인합니다. 화면의 블루투스 연결 코드는 이 브랜치에 없어서(`feat/minjuyang726/ble-insole` 브랜치 작업) **[확인 필요]** 병합 후 확인합니다.
-- 로그인·업로드는 로그인 방식이 정해진 뒤 시험 계정으로 진행합니다. 실제 사용자 데이터로 시험하지 않습니다.
+- 로그인은 시험용 시연자 계정으로, 업로드는 시험 참여자로만 진행합니다. 실제 사용자 데이터로 시험하지 않습니다.
 
 ## 6. 비용
 

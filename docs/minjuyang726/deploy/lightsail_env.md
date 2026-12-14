@@ -27,4 +27,4 @@
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-화면(Amplify) 쪽 환경변수는 `VITE_API_BASE_URL` 하나뿐이며 공개되는 값(서버 주소)만 넣습니다. 키는 넣지 않습니다.
+화면(Amplify) 쪽 환경변수는 `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` 세 개이며 공개되는 값만 넣습니다 (`frontend/.env.example`). 위 표의 비밀값은 화면에 넣지 않습니다.
