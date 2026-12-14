@@ -3,6 +3,7 @@ import json
 import logging
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from dataclasses import replace
 from types import SimpleNamespace
@@ -12,7 +13,7 @@ import pytest
 from psycopg.rows import dict_row
 
 from app import ai_summary, sentences
-from test_analysis import DAY_A, DAY_B, DAY_C, compare, db, register, seeded  # noqa: F401  (fixture 포함)
+from test_analysis import DAY_A, DAY_B, DAY_C, TODAY, Walker, compare, db, register, seeded, steps_of  # noqa: F401  (fixture 포함)
 
 
 class FakeClient:
@@ -549,6 +550,89 @@ def test_daily_route_rules(seeded, llm):
     assert client.get(url, headers=operator, params={"date": "bad"}).status_code == 422
     assert client.get(url, headers=operator, params={"kind": "other"}).status_code == 422
     assert client.get(url, headers=operator).status_code == 200  # 날짜 생략 = 오늘
+
+
+# ---------------------------------------------------------------- 하루 호출 상한 · 오늘 요약 갱신 간격
+def test_daily_call_limit_stops_calls_and_resets_next_day(seeded, db, llm, monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger="allways.ai_summary")
+    def reply(call):  # 어느 두 날짜든 통과하는 숫자 없는 문장
+        days = json.loads(call["messages"][1]["content"])["days"]
+        return f"{days[0]['label']}보다 {days[1]['label']}에는 조금 달랐어요.\n내일도 편하게 걸어 보세요."
+    fake = llm(FakeClient(reply), daily_call_limit=1)
+    day = [TODAY]
+    monkeypatch.setattr(ai_summary, "_seoul_today", lambda: day[0])
+    assert get_summary(seeded, DAY_A, DAY_B)["source"] == "llm" and len(fake.calls) == 1
+    over = get_summary(seeded, DAY_B, DAY_A)  # 상한 도달: SDK를 부르지 않고 규칙 문장
+    assert over["source"] == "template" and len(fake.calls) == 1
+    assert get_summary(seeded, DAY_B, DAY_A)["source"] == "template" and len(fake.calls) == 1
+    assert len(stored(db, seeded)) == 1 and ai_summary._fallbacks["disabled"] == 2  # 규칙 문장은 저장하지 않음
+    assert get_summary(seeded, DAY_A, DAY_B)["source"] == "llm" and len(fake.calls) == 1  # 저장본은 상한과 상관없이 씀
+    reached = [r.getMessage() for r in caplog.records if "daily_call_limit" in r.getMessage()]
+    assert reached == ["ai_summary daily_call_limit reached"]  # 도달 사실만, 하루에 한 번
+    day[0] = TODAY + timedelta(days=1)  # 서울 날짜가 바뀌면 다시 센다
+    assert get_summary(seeded, DAY_B, DAY_A)["source"] == "llm" and len(fake.calls) == 2
+
+
+def test_daily_call_limit_default_is_300_and_breaker_open_does_not_count(monkeypatch):
+    assert ai_summary.settings.rules["ai"]["daily_call_limit"] == 300
+    monkeypatch.setattr(ai_summary, "settings", replace(ai_summary.settings, rules={
+        **ai_summary.settings.rules, "ai": {**ai_summary.settings.rules["ai"], "daily_call_limit": 3}}))
+    monkeypatch.setattr(ai_summary, "_seoul_today", lambda: TODAY)
+    assert [ai_summary.reserve_call() for _ in range(5)] == [True, True, True, False, False]
+
+
+def test_today_home_summary_refreshes_only_every_30_minutes(seeded, db, llm, monkeypatch):
+    def reply(call):
+        day = json.loads(call["messages"][1]["content"])["day"]
+        return f"{day['label']}에는 {day['steps']}걸음 걸었어요."
+    fake = llm(FakeClient(reply))
+    assert ai_summary.settings.rules["ai"]["today_refresh_min"] == 30
+    start, skew = datetime.now(timezone.utc), [timedelta(0)]
+    monkeypatch.setattr(ai_summary, "_now", lambda: start + skew[0])
+    monkeypatch.setattr(ai_summary, "_seoul_today", lambda: DAY_B)  # DAY_B를 "오늘"로 본다
+    client, _, operator, pseudonym = seeded
+    url = f"/api/participants/{pseudonym}/analysis/daily"
+
+    def home():
+        reply = client.get(url, headers=operator, params={"date": DAY_B.isoformat(), "kind": "home"})
+        assert reply.status_code == 200, reply.text
+        return reply.json()
+
+    first = home()
+    assert first["text_lines"] == [f"{label(DAY_B)}에는 400걸음 걸었어요."] and len(fake.calls) == 1
+    Walker(client, operator, pseudonym).upload(DAY_B, 15, steps_of(40, 700, 1000, ["heel"] * 40),
+                                               steps_of(40, 700, 1000, ["heel"] * 40))  # 걸음 수가 480으로 달라짐
+    skew[0] = timedelta(minutes=29)
+    again = home()  # 30분 안: 입력이 달라도 저장된 요약 그대로
+    assert again["text_lines"] == first["text_lines"] and again["created_at"] == first["created_at"]
+    assert len(fake.calls) == 1 and len(stored(db, seeded)) == 1
+    skew[0] = timedelta(minutes=31)
+    renewed = home()  # 30분 지남: 새로 만듦
+    assert renewed["text_lines"] == [f"{label(DAY_B)}에는 480걸음 걸었어요."] and len(fake.calls) == 2
+    assert len(stored(db, seeded)) == 2
+    skew[0] = timedelta(minutes=45)
+    assert home()["text_lines"] == renewed["text_lines"] and len(fake.calls) == 2  # 새 요약 기준으로 다시 30분
+
+
+def test_today_daily_summary_uses_same_interval_and_past_dates_do_not(seeded, db, llm, monkeypatch):
+    fake = llm(FakeClient(lambda call: (lambda d: f"{d['label']}에는 {d['steps']}걸음, {d['walk_minutes']}분 걸었어요.\n내일도 편하게 걸어 보세요.")(
+        json.loads(call["messages"][1]["content"])["day"])))
+    start, skew = datetime.now(timezone.utc), [timedelta(0)]
+    monkeypatch.setattr(ai_summary, "_now", lambda: start + skew[0])
+    today = [DAY_B]
+    monkeypatch.setattr(ai_summary, "_seoul_today", lambda: today[0])
+    client, _, operator, pseudonym = seeded
+    url = f"/api/participants/{pseudonym}/analysis/daily"
+    ask = lambda: client.get(url, headers=operator, params={"date": DAY_B.isoformat(), "kind": "daily"}).json()
+    first = ask()
+    Walker(client, operator, pseudonym).upload(DAY_B, 15, steps_of(40, 700, 1000, ["heel"] * 40),
+                                               steps_of(40, 700, 1000, ["heel"] * 40))
+    skew[0] = timedelta(minutes=10)
+    assert ask()["created_at"] == first["created_at"] and len(fake.calls) == 1
+    today[0] = TODAY  # DAY_B가 지난 날짜가 되면 갱신 간격 없이 입력(해시)이 같을 때만 저장본을 씁니다
+    changed = ask()
+    assert len(fake.calls) == 2 and changed["text_lines"][0].startswith(f"{label(DAY_B)}에는 480걸음")
+    assert ask()["created_at"] == changed["created_at"] and len(fake.calls) == 2
 
 
 # ---------------------------------------------------------------- 접근 제한

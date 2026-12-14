@@ -136,6 +136,12 @@ def seoul_today(conn: psycopg.Connection) -> date:
 DAILY_COLUMNS = ", ".join(DailyWalk.model_fields)
 
 
+@app.get("/health")
+def liveness() -> dict:
+    """배포 환경(Lightsail)의 상태 확인용. DB를 건드리지 않아 DB가 잠시 느려도 컨테이너를 다시 띄우지 않습니다."""
+    return {"ok": True}
+
+
 @app.get("/api/health")
 def health(conn: Conn) -> dict:
     conn.execute("select 1")

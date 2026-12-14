@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-13.1",
+  "version": "2026-12-14.1",
   "sensor": {
     "sample_rate_hz": 50,
     "r_divider": [3300, 4700, 2200]
@@ -32,7 +32,9 @@
     "max_chars": 120,
     "cooldown_sec": 300,
     "max_completion_tokens": 300,
-    "reasoning_effort": "none"
+    "reasoning_effort": "none",
+    "daily_call_limit": 300,
+    "today_refresh_min": 30
   },
   "change": {
     "thresholds": {

@@ -10,6 +10,10 @@
   (이유 disabled, 저장 안 함)을 줍니다. 성공(답을 받음) 1번이면 카운터를 0으로 돌립니다. 상태는 프로세스 메모리에만 둡니다.
 - 일시적인 실패(disabled · timeout · error)는 저장하지 않습니다. 저장하면 같은 입력이 영영 규칙 문장으로 고정됩니다
   (런타임 역할은 UPDATE가 없고, 날짜가 지난 입력은 다시 바뀌지 않기 때문).
+- 하루 호출 상한: config.json ai.daily_call_limit(서울 날짜 기준, 프로세스 메모리). 도달하면 AI를 부르지 않고 규칙 문장
+  (이유 disabled, 저장 안 함)을 줍니다. 로그에는 상한에 도달했다는 사실만 남깁니다.
+- 오늘 날짜의 home·daily 요약은 config.json ai.today_refresh_min 분 단위로만 새로 만듭니다. 그 안에 다시 요청하면
+  마지막으로 저장된 오늘 요약을 그대로 줍니다. 지난 날짜는 입력이 같으면 저장된 요약을 씁니다.
 - 로그에는 프롬프트·응답 전문이나 키를 남기지 않습니다. 길이·지연·대체 이유만 남깁니다.
 """
 import hashlib
@@ -21,7 +25,7 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 
@@ -34,6 +38,10 @@ log = logging.getLogger("allways.ai_summary")
 _pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="ai-summary")
 
 LINES = {"compare": 2, "daily": 2, "home": 1}
+KST = timezone(timedelta(hours=9))  # 한국은 서머타임이 없어 고정 값으로 충분합니다
+TODAY_KINDS = ("home", "daily")  # 오늘 날짜일 때 갱신 간격을 두는 종류
+DEFAULT_DAILY_CALL_LIMIT = 300
+DEFAULT_TODAY_REFRESH_MIN = 30
 FAILURE_LIMIT = 2  # 연달아 이만큼 실패하면 쿨다운
 # 일시적 실패는 저장하지 않는다 (위 설명). 저장하는 이유: number_mismatch · banned_word · format
 TRANSIENT = ("disabled", "timeout", "error")
@@ -157,6 +165,7 @@ def ask_llm(kind: str, facts: dict) -> tuple[str, dict]:
 _lock = threading.Lock()
 _breaker = {"failures": 0, "open_until": 0.0}
 _fallbacks: Counter = Counter()
+_daily_calls = {"date": None, "count": 0, "limit_logged": False}
 
 
 def _clock() -> float:  # 시험에서 가짜 시계로 바꿉니다
@@ -167,6 +176,30 @@ def reset_breaker() -> None:
     with _lock:
         _breaker.update(failures=0, open_until=0.0)
         _fallbacks.clear()
+        _daily_calls.update(date=None, count=0, limit_logged=False)
+
+
+def _seoul_today() -> date:  # 시험에서 바꿉니다
+    return _now().astimezone(KST).date()
+
+
+def reserve_call() -> bool:
+    """실제로 OpenAI를 부르기 직전에 호출. 서울 날짜 기준 하루 상한이 남아 있으면 1을 세고 True.
+    상한에 도달하면 False (센 값은 늘리지 않고, 도달 사실은 하루에 한 번만 로그에 남깁니다)."""
+    limit = int(ai_rules().get("daily_call_limit", DEFAULT_DAILY_CALL_LIMIT))
+    today = _seoul_today()
+    with _lock:
+        if _daily_calls["date"] != today:
+            _daily_calls.update(date=today, count=0, limit_logged=False)
+        if _daily_calls["count"] >= limit:
+            first = not _daily_calls["limit_logged"]
+            _daily_calls["limit_logged"] = True
+        else:
+            _daily_calls["count"] += 1
+            return True
+    if first:
+        log.warning("ai_summary daily_call_limit reached")
+    return False
 
 
 def breaker_open() -> bool:
@@ -328,6 +361,23 @@ def _write(conn, participant_id: int, request: Request, digest: str, lines: list
     )
 
 
+def _recent_today(conn, participant_id: int, request: Request) -> AiSummary | None:
+    """오늘 날짜의 home·daily: 마지막으로 저장된 요약이 갱신 간격 안이면 입력이 달라도 그대로 돌려줍니다."""
+    if request.kind not in TODAY_KINDS or request.date_a != _seoul_today():
+        return None
+    row = conn.execute(
+        """SELECT summary_text, source, prompt_version, created_at FROM public.ai_summaries
+           WHERE participant_id=%s AND kind=%s AND date_a=%s AND date_b IS NOT DISTINCT FROM %s AND prompt_version=%s
+           ORDER BY created_at DESC LIMIT 1""",
+        (participant_id, request.kind, request.date_a, request.date_b, ai_rules()["prompt_version"]),
+    ).fetchone()
+    refresh = timedelta(minutes=float(ai_rules().get("today_refresh_min", DEFAULT_TODAY_REFRESH_MIN)))
+    if not row or _now() - row["created_at"] >= refresh:
+        return None
+    return AiSummary(text_lines=row["summary_text"].split("\n"), source=row["source"],
+                     prompt_version=row["prompt_version"], created_at=row["created_at"])
+
+
 # ---------------------------------------------------------------- 진입점
 def summaries_for(conn, participant_id: int, requests: list[Request]) -> list[AiSummary]:
     """요청마다 요약 하나. 캐시에 없는 것은 OpenAI를 한꺼번에 불러 제한 시간(timeout_sec) 안에 모읍니다."""
@@ -343,10 +393,10 @@ def summaries_for(conn, participant_id: int, requests: list[Request]) -> list[Ai
                                        source="template", prompt_version=version, created_at=_now())
             continue
         digest = input_sha256({"kind": request.kind, **request.facts})
-        cached = _read(conn, participant_id, request, digest)
+        cached = _read(conn, participant_id, request, digest) or _recent_today(conn, participant_id, request)
         if cached:
             results[index] = cached
-        elif enabled() and not breaker_open():
+        elif enabled() and not breaker_open() and reserve_call():
             pending.append((index, digest, _pool.submit(ask_llm, request.kind, {"kind": request.kind, **request.facts})))
         else:
             _finish(conn, participant_id, requests[index], digest, results, index, None, "disabled", None)
