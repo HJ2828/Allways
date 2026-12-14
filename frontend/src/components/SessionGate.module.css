@@ -1,0 +1,35 @@
+.frame {
+  margin-inline: auto;
+  max-width: var(--screen-max-width);
+  min-height: 100dvh;
+  background: var(--color-bg-canvas);
+}
+
+.content {
+  padding: var(--spacing-xl);
+}
+
+.form,
+.form label {
+  display: grid;
+  gap: var(--spacing-sm);
+}
+
+.form {
+  gap: var(--spacing-lg);
+}
+
+.form input {
+  width: 100%;
+  padding: var(--spacing-md);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.form p {
+  margin: 0;
+  color: var(--color-text-brand);
+}

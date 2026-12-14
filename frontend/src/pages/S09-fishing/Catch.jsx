@@ -28,47 +28,63 @@ const MOTION_BY_RARITY = {
 // Figma "S-09F-06 획득(일반)", "S-09F-07 획득(드묾·새 친구)", "S-09F-08 획득(전설)"
 // fish: 잡은 물고기 / record: { isNew, dexCount } / totalFish: 도감 전체 수
 // onStop: "그만 낚기" / onAgain: "한 번 더 던지기"
-function Catch({ fish, record, totalFish, onStop, onAgain }) {
-  const legendary = fish.rarity === 'legendary';
+function Catch({ fish, record, totalFish, onStop, onAgain, lost = false }) {
+  const legendary = !lost && fish.rarity === 'legendary';
   const fishImage = largeFishArt(fish.key);
-  const dexText = record.isNew
-    ? `도감에 등록했어요 · ${record.dexCount} / ${totalFish}`
-    : `도감 ${record.dexCount} / ${totalFish}`;
+  const dexText = lost
+    ? ''
+    : record.isNew
+      ? `도감에 등록했어요 · ${record.dexCount} / ${totalFish}`
+      : `도감 ${record.dexCount} / ${totalFish}`;
 
   return (
-    <div className={`${styles.screen} ${styles[fish.rarity]}`}>
+    <div
+      className={`${styles.screen} ${styles[fish.rarity]} ${lost ? styles.lost : ''}`}
+    >
       <div className={styles.background} aria-hidden="true">
         <img className={styles.sea} src={catchSea} alt="" />
-        <img className={styles.rays} src={catchRays} alt="" />
-        <img
-          className={styles.glow}
-          src={legendary ? catchGlowLegend : catchGlow}
-          alt=""
-        />
+        {!lost && <img className={styles.rays} src={catchRays} alt="" />}
+        {!lost && (
+          <img
+            className={styles.glow}
+            src={legendary ? catchGlowLegend : catchGlow}
+            alt=""
+          />
+        )}
         {legendary && <img className={styles.confetti} src={confetti} alt="" />}
       </div>
 
-      <p className={styles.label}>
-        {record.isNew ? '새로운 친구!' : '또 만났어요'}
-      </p>
-      <img className={styles.fish} src={fishImage} alt={fish.name} />
+      {!lost && (
+        <p className={styles.label}>
+          {record.isNew ? '새로운 친구!' : '또 만났어요'}
+        </p>
+      )}
+      <img
+        className={styles.fish}
+        src={fishImage}
+        alt={lost ? '' : fish.name}
+      />
 
-      <section className={styles.card}>
-        <div className={styles.rarity}>
-          <span className={styles.badge}>{RARITY_LABEL[fish.rarity]}</span>
-          <img
-            className={styles.rating}
-            src={RATING_ART[fish.stars]}
-            alt={`별 ${fish.stars}개`}
-          />
-        </div>
+      <section className={styles.card} role={lost ? 'status' : undefined}>
+        {!lost && (
+          <div className={styles.rarity}>
+            <span className={styles.badge}>{RARITY_LABEL[fish.rarity]}</span>
+            <img
+              className={styles.rating}
+              src={RATING_ART[fish.stars]}
+              alt={`별 ${fish.stars}개`}
+            />
+          </div>
+        )}
         <div className={styles.nameRow}>
-          <h1 className={styles.name}>{fish.name}</h1>
-          <span className={styles.size}>{fish.maxSize}</span>
+          <h1 className={styles.name}>
+            {lost ? '물고기를 놓쳤어요...' : fish.name}
+          </h1>
+          {!lost && <span className={styles.size}>{fish.maxSize}</span>}
         </div>
-        <p className={styles.dex}>{dexText}</p>
+        {!lost && <p className={styles.dex}>{dexText}</p>}
         <Ieumi
-          motion={MOTION_BY_RARITY[fish.rarity]}
+          motion={lost ? 'look-around' : MOTION_BY_RARITY[fish.rarity]}
           size={112}
           className={styles.ieumi}
         />

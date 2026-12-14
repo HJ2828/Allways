@@ -11,7 +11,7 @@ const CLOSE = toCurrentColor(closeIcon);
 // title: 화면 제목
 // onBack: 있으면 왼쪽에 뒤로 가기 버튼 (S-12-1 BackBtn)
 // onClose: 있으면 오른쪽에 닫기 버튼 (S-12-0 CloseBtn)
-// right: 오른쪽 자리 (예: <InsoleIndicator />). onClose와 함께 쓰면 닫기 버튼 왼쪽에 놓입니다.
+// right: 오른쪽 보조 요소. onClose와 함께 쓰면 닫기 버튼 왼쪽에 놓입니다.
 function AppBar({ title, onBack, onClose, right }) {
   return (
     <header className={styles.bar}>

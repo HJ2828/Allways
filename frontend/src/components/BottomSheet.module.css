@@ -55,3 +55,32 @@
   align-self: stretch;
   gap: var(--spacing-sm);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .slideIn .sheet {
+    animation: slideUp var(--analysis-sheet-duration)
+      cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .slideIn .dim {
+    animation: fadeIn var(--analysis-sheet-duration) ease-out both;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

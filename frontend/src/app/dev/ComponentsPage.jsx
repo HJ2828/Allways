@@ -11,7 +11,6 @@ import { HERO_VARIANTS } from '../../components/heroVariants.js';
 import Ieumi from '../../components/Ieumi.jsx';
 import { IEUMI_MOTIONS } from '../../components/ieumiMotions.js';
 import InsoleC4 from '../../components/InsoleC4.jsx';
-import InsoleIndicator from '../../components/InsoleIndicator.jsx';
 import InsoleMap from '../../components/InsoleMap.jsx';
 import { INSOLE_STATES } from '../../components/insoleStates.js';
 import LinkCard from '../../components/LinkCard.jsx';
@@ -31,7 +30,6 @@ const PRESSURE_SAMPLE = {
   left: { forefootInner: 3, forefootOuter: 2, heel: 5 },
   right: { forefootInner: 4, forefootOuter: 1, heel: 5 },
 };
-const INDICATOR_STATES = ['both', 'right-off', 'left-off', 'both-off'];
 const noop = () => {};
 
 const STATES = [
@@ -156,23 +154,6 @@ function ComponentsPage() {
           <div className={styles.surface}>
             <AppBar title="내 걸음 만들기" onClose={noop} />
           </div>
-          <p className={styles.note}>오른쪽 인솔 표시 (S-03)</p>
-          <div className={styles.surface}>
-            <AppBar
-              title="오늘의 걸음"
-              right={<InsoleIndicator state="both" time="방금 전" />}
-            />
-          </div>
-        </Section>
-
-        <Section title="InsoleIndicator">
-          <p className={styles.note}>누르면 기기 화면(/device)으로 이동</p>
-          {INDICATOR_STATES.map((state) => (
-            <div key={state} className={styles.row}>
-              <InsoleIndicator state={state} time="방금 전" />
-              <span className={styles.note}>{state}</span>
-            </div>
-          ))}
         </Section>
 
         <Section title="InsoleC4 · InsoleMap (상태 그림)">

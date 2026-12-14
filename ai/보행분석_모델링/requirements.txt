@@ -1,0 +1,10 @@
+# 보행 분석 모델링 (Python 3.11–3.13)
+# Windows: 먼저 최신 Microsoft Visual C++ 재배포 패키지(x64)가 설치돼 있어야 TensorFlow·LightGBM이 로드됩니다. README 참고.
+numpy>=2.0
+pandas>=2.2
+pyarrow>=15
+scikit-learn>=1.5
+lightgbm>=4.3
+joblib>=1.3
+tensorflow>=2.16      # Keras 3 포함. .keras 파일로 저장
+matplotlib>=3.8       # 선택: ours_run.py의 figure.png (없으면 그림만 건너뜀)

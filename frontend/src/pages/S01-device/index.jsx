@@ -10,14 +10,27 @@ import AppBar from '../../components/AppBar.jsx';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
-import InsoleIndicator from '../../components/InsoleIndicator.jsx';
 import InsoleMap from '../../components/InsoleMap.jsx';
 import ModalDialog from '../../components/ModalDialog.jsx';
 import { useScreenState } from '../../hooks/useScreenState.js';
 import ConnectView from './ConnectView.jsx';
+import ReconnectView from './ReconnectView.jsx';
 import styles from './DevicePage.module.css';
 
-const DEVICE_STATES = ['default', 'S-01b', 'S-01c-1', 'S-01c-2'];
+const DEVICE_STATES = [
+  'default',
+  'S-01b',
+  'S-01c-1',
+  'S-01c-2',
+  'reconnect',
+  'reconnect-searching',
+  'reconnect-done',
+];
+const RECONNECT_PHASES = {
+  reconnect: 'intro',
+  'reconnect-searching': 'searching',
+  'reconnect-done': 'done',
+};
 
 const SENSOR_LABELS = {
   normal: '정상',
@@ -175,15 +188,7 @@ function DeviceDashboard({ data, state, setScreenState }) {
 
   const screen = (
     <>
-      <AppBar
-        title="기기"
-        right={
-          <InsoleIndicator
-            state={data.indicator}
-            time={data.indicator === 'both-off' ? undefined : '방금 전'}
-          />
-        }
-      />
+      <AppBar title="기기" />
       <main
         className={`${styles.content} ${disconnected ? styles.disconnectedContent : ''}`}
       >
@@ -214,7 +219,11 @@ function DeviceDashboard({ data, state, setScreenState }) {
               ) : (
                 <>
                   <SensorDetails sensors={data.sensorDetails} />
-                  <Button variant="ghost" size="medium" className={styles.thinqHint}>
+                  <Button
+                    variant="ghost"
+                    size="medium"
+                    className={styles.thinqHint}
+                  >
                     ThinQ 진단하기
                   </Button>
                 </>
@@ -226,7 +235,11 @@ function DeviceDashboard({ data, state, setScreenState }) {
 
         {!disconnected && (
           <div className={styles.settingsRows}>
-            <Link className={styles.detailRow} to={ROUTES.MY_WALK}>
+            <Link
+              className={styles.detailRow}
+              to={ROUTES.MY_WALK}
+              state={{ returnTo: ROUTES.DEVICE }}
+            >
               <span>내 걸음 다시 만들기</span>
               <Chevron />
             </Link>
@@ -269,7 +282,7 @@ function DeviceDashboard({ data, state, setScreenState }) {
             <Button
               variant="secondary"
               className={styles.neutralButton}
-              onClick={connect}
+              onClick={() => setScreenState('reconnect')}
             >
               다시 연결
             </Button>
@@ -304,7 +317,7 @@ function DevicePage() {
   });
 
   useEffect(() => {
-    if (state === 'S-01c-1') return undefined;
+    if (state === 'S-01c-1' || RECONNECT_PHASES[state]) return undefined;
     let active = true;
     getDeviceOverview(state === 'S-01c-2' ? 'disconnected' : state)
       .then((data) => {
@@ -327,9 +340,10 @@ function DevicePage() {
 
   // S-01c-1 연결 전: 깔창 연결 화면 (ConnectView, 양민주). 연결되면 S-12 내 걸음 만들기로 이어집니다.
   if (state === 'S-01c-1') return <ConnectView />;
+  if (RECONNECT_PHASES[state])
+    return <ReconnectView key={state} initialPhase={RECONNECT_PHASES[state]} />;
 
   if (result.status !== 'ready' || result.state !== state) return null;
-
 
   return (
     <DeviceDashboard

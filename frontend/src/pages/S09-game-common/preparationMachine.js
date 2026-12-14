@@ -3,19 +3,21 @@ export const RULES = Object.freeze({
   repetitions: 3,
   beatPeriod: 3000,
   beatWindow: 2000,
-  beatHitRatio: 0.7,
+  beatTolerance: 200,
 });
 
 // 원 표시, 소리, 키 입력이 모두 같은 시간/크기 기준을 사용합니다.
 export function getBeat(elapsed) {
   const phase = Math.max(0, elapsed) % RULES.beatPeriod;
   const growing = phase < RULES.beatWindow;
-  const scale = growing ? phase / RULES.beatWindow : 0;
+  const holdEnd = RULES.beatWindow + RULES.beatTolerance;
+  const scale = growing ? phase / RULES.beatWindow : phase <= holdEnd ? 1 : 0;
   return {
     cycle: Math.floor(Math.max(0, elapsed) / RULES.beatPeriod),
     growing,
     scale,
-    canHit: growing && scale >= RULES.beatHitRatio,
+    canHit: Math.abs(phase - RULES.beatWindow) <= RULES.beatTolerance,
+    cueDue: phase >= RULES.beatWindow && phase <= holdEnd,
   };
 }
 

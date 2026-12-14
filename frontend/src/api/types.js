@@ -1,4 +1,23 @@
 /**
+ * 감도 보정의 한 단계.
+ * @typedef {Object} CalibrationSensitivity
+ * @property {'low' | 'normal' | 'high'} id
+ * @property {string} label 약함 / 기본 / 강함
+ * @property {number} value 슬라이더 기준 위치 (25 / 50 / 75)
+ * @property {string} message 현재 감도 안내
+ * @property {string[]} guidance 안내 문장
+ * @property {{message:string, guidance:string[]}} [warning] 기준 밖에서 표시할 경고
+ */
+
+/**
+ * 감도 보정 화면 데이터.
+ * @typedef {Object} SensitivityCalibration
+ * @property {'low' | 'normal' | 'high'} saved 현재 세션에 저장된 감도
+ * @property {number} savedValue 연속 감도 값 (0~100)
+ * @property {CalibrationSensitivity[]} options 선택 가능한 세 단계
+ */
+
+/**
  * 게임 선택 화면의 기록. Figma S-09G-00 기준.
  * @typedef {Object} GameChoice
  * @property {'drum'|'fishing'|'cycling'} id
@@ -62,6 +81,15 @@
  */
 
 /**
+ * S-08 리듬 그래프의 1시간 단위 시연 값. fromHour부터 다음 시각까지.
+ * @typedef {Object} ReportRhythmSlot
+ * @property {number} fromHour 시작 시각 (0~22)
+ * @property {number} leftSec 왼발 걸음 시간 (초)
+ * @property {number} rightSec 오른발 걸음 시간 (초)
+ * @property {number | null} [beatIntervalSec] 서버에서 제공하는 좌우 교대 간격 (초).
+ */
+
+/**
  * 하루 걸음 기록. S-03, S-04, S-08, S-10이 함께 씁니다.
  * @typedef {Object} WalkRecord
  * @property {string} date 기록한 날 (YYYY-MM-DD)
@@ -69,7 +97,8 @@
  * @property {number} walkMinutes 걸은 시간 (분). 예: 42
  * @property {number} steps 걸음 수. 예: 4532
  * @property {number} stepsPerMinute 분당 걸음. 예: 108
- * @property {number[]} minutesByTwoHours 2시간 단위 걷기 시간 (분) 12칸. [0]이 00–02시, [11]이 22–24시
+ * @property {number[]} minutesByTwoHours 기존 화면 호환용 2시간 단위 걷기 시간 (분) 12칸
+ * @property {{fromHour: number, walkMinutes: number, steps: number}[]} hourlyActivity 00~23시의 1시간 단위 24칸. 시간·걸음 합계는 하루 값과 일치
  * @property {ContactTime} contactTime 좌우 디딘 시간·좌우 차이
  * @property {number} heelStrikePercent 뒤꿈치부터 닿은 걸음 비율 (%). 예: 74 (나머지는 그 외)
  * @property {number} stepIntervalVariationPercent 걸음 간격 변동 (%). 예: 6
@@ -97,7 +126,7 @@
  */
 
 /**
- * 인솔이 켜진 발. <InsoleIndicator state>와 같은 값입니다.
+ * 인솔이 켜진 발의 연결 상태입니다.
  * @typedef {'both' | 'right-off' | 'left-off' | 'both-off'} InsoleConnection
  */
 
@@ -274,6 +303,45 @@
  */
 
 /**
+ * @typedef {Object} AIAnalysisDay
+ * @property {string} date YYYY-MM-DD
+ * @property {string} label 날짜와 요일
+ * @property {string} name 날짜 (요일 제외)
+ * @property {number} steps 비교 본문의 걸음 수
+ * @property {number} walkMinutes 시간대별 기록 합계와 같은 하루 걷기 시간
+ * @property {number | null} heelPercent 뒤꿈치 착지 비율
+ * @property {number[] | null} activity 0~24시 1시간 간격 걷기 시간
+ * @property {{fromHour:number,walkMinutes:number,steps:number}[] | null} hourlyActivity 24개 시간대의 걷기 시간·걸음 수
+ * @property {{fromHour:number,walkMinutes:number,steps:number} | null} selectedActivity Figma의 16~17시 기록
+ * @property {ReportRhythmSlot[] | null} rhythm 06~22시 1시간 간격 리듬
+ */
+
+/**
+ * @typedef {Object} AIAnalysisComparison
+ * @property {AIAnalysisDay} before 이전 날
+ * @property {AIAnalysisDay} after 이후 날
+ * @property {{walkMinutes:number,steps:number} | null} difference 기본 두 날짜의 시간대 합계에서 계산한 차이
+ * @property {boolean} [comparable] 두 날짜 모두 서버의 비교 기준을 충족하는지
+ * @property {{amount:string,strike:string,rhythm:string}} [headlines] 서버의 기록 비교 문장
+ * @property {{modelSteps:number,ruleSteps:number} | null} [aiAnalysis] 보행 모델과 규칙의 걸음 합계
+ */
+
+/**
+ * @typedef {Object} ParticipantContext
+ * @property {string} pseudonym 요청 경로에 쓰는 가명
+ * @property {'tester'|'visitor'|'fixture'} participantType 서버가 승인한 참가자 유형
+ * @property {'measured'|'demo'|'simulated'} source 기록 출처
+ * @property {string | null} expiresAt 체험 만료 시각
+ * @property {string} displayId 사람이 읽는 가명
+ */
+
+/**
+ * @typedef {Object} AnalysisSummary
+ * @property {string[]} textLines 화면 안내 문장
+ * @property {'llm'|'template'} source 서버의 문장 출처
+ */
+
+/**
  * S-10a 가족에게 나눌 내용 (켜면 가족 화면에 보임)
  * @typedef {Object} FamilyShareSettings
  * @property {boolean} shareSteps 이번 주 걸음 수 합계
@@ -323,10 +391,12 @@ export {};
  * @property {string} title
  * @property {string} description
  * @property {number} bpm
+ * @property {'쉬움'|'보통'|'어려움'} difficulty 화면에 표시하는 곡 난이도
  * @property {number} previousHits
  * @property {boolean} [hasRecord] 해당 곡의 저장 기록 유무
  * @property {boolean} locked
  * @property {string|null} audioUrl
+ * @property {number} [durationMs] 곡 길이(밀리초), 재생 전 디코딩한 실제 길이로 보정
  * @property {{atMs: number, side: 'left'|'right'}[]|null} chart
  */
 

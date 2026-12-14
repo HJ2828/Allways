@@ -1,0 +1,17 @@
+{
+  "temperature": 0.882056914421579,
+  "bias": [
+    0.1,
+    0.8,
+    0.0,
+    0.3,
+    0.0
+  ],
+  "classes": [
+    "flat_walk",
+    "stairs_up",
+    "stairs_down",
+    "standing",
+    "sitting"
+  ]
+}

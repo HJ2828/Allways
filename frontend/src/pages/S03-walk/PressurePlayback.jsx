@@ -58,7 +58,7 @@ function footAt(side, time, overview, { frames, stanceMs }) {
   };
 }
 
-export default function PressurePlayback() {
+export default function PressurePlayback({ initialTimeMs = 0 }) {
   const [demo, setDemo] = useState(null);
   const [failed, setFailed] = useState(false);
   const [mode, setMode] = useState(() =>
@@ -66,7 +66,7 @@ export default function PressurePlayback() {
       ? 'overview'
       : 'play',
   );
-  const [time, setTime] = useState(0);
+  const [time, setTime] = useState(initialTimeMs);
   const sliderId = useId();
 
   useEffect(() => {

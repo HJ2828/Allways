@@ -1,0 +1,199 @@
+.panel {
+  align-self: center;
+  width: calc(100% + var(--spacing-lg) * 2);
+  padding: var(--spacing-md) var(--spacing-lg);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-bg-surface) 60%, transparent);
+}
+
+.panel.panel h3 {
+  font-size: var(--font-body-lg-size);
+  line-height: var(--font-body-line);
+}
+
+.panel .description {
+  margin-top: var(--spacing-xs);
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-caption-line);
+}
+
+.visual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--report-dial-width) minmax(0, 1fr);
+  column-gap: var(--spacing-xs);
+  margin-top: var(--spacing-md);
+}
+
+.footColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--color-status-good);
+  padding-top: var(--spacing-xs);
+}
+
+.footColumn[data-side='right'] {
+  grid-column: 3;
+  grid-row: 1;
+  color: var(--color-text-brand);
+}
+
+.foot {
+  position: relative;
+  display: block;
+  width: var(--report-dial-foot-width);
+  height: var(--report-dial-foot-height);
+  flex: none;
+}
+
+.foot img {
+  display: block;
+}
+
+.footColor {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  opacity: 0;
+  transition: opacity 70ms linear;
+}
+
+.footColumn[data-lit='true'] .footColor {
+  opacity: 1;
+}
+
+.footLabel {
+  margin-top: var(--spacing-xs);
+  font-size: var(--font-overline-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--font-caption-line);
+}
+
+.seconds {
+  font-size: var(--report-dial-seconds-size);
+  line-height: var(--font-label-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.center {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.wheelFrame {
+  position: relative;
+  height: var(--report-dial-height);
+}
+
+.wheelFrame::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 100%;
+  height: var(--report-dial-selection-height);
+  border-radius: var(--radius-sm);
+  background: var(--color-report-dial-selection);
+  pointer-events: none;
+}
+
+.wheel {
+  position: relative;
+  height: 100%;
+  padding-block: calc(
+    (var(--report-dial-height) - var(--report-dial-row-height)) / 2
+  );
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
+  border-radius: var(--radius-sm);
+}
+
+.wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel:active {
+  cursor: grabbing;
+}
+
+.wheel[data-dragging='true'] {
+  scroll-snap-type: none;
+}
+
+.wheel:focus-visible {
+  outline: 2px solid var(--color-status-good);
+  outline-offset: var(--spacing-2xs);
+}
+
+.hour {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: var(--report-dial-row-height);
+  scroll-snap-align: center;
+  font-size: var(--font-overline-size);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+  transition:
+    color 120ms,
+    font-size 120ms;
+}
+
+.hour[data-distance='1'] {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption-size);
+}
+
+.hour[data-distance='0'] {
+  color: var(--color-status-good);
+  font-size: var(--font-subtitle-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.panel .hint {
+  margin-top: var(--spacing-xs);
+  font-size: var(--report-hourly-axis-font-size);
+  line-height: var(--font-caption-line);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.actions {
+  margin-top: var(--spacing-md);
+  padding-top: var(--spacing-md);
+  border-top: 1px solid var(--color-border-default);
+}
+
+.actions .playButton {
+  height: var(--report-dial-button-height);
+  padding: 0 var(--spacing-sm);
+  border-radius: var(--radius-sm);
+  background: var(--color-report-dial-selection);
+  color: var(--color-status-good);
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-caption-line);
+}
+
+.playIcon {
+  display: block;
+  flex: none;
+  width: var(--spacing-lg);
+  height: var(--spacing-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hour,
+  .footColor {
+    transition: none;
+  }
+
+  .panel[data-playing='true'] .footColor {
+    opacity: 1;
+  }
+}

@@ -6,7 +6,14 @@ import { CATCH_STATES } from './fishingRun.js';
 const KEY = 'allways:fishing-progress';
 
 // 이어 할 만한 단계: 던지기 ~ 획득. 오늘의 바다·결과·도감은 이어 할 것이 없음
-const IN_PROGRESS_STATES = ['cast', 'waiting', 'bite', 'reel', ...CATCH_STATES];
+const IN_PROGRESS_STATES = [
+  'cast',
+  'waiting',
+  'bite',
+  'reel',
+  'lost',
+  ...CATCH_STATES,
+];
 
 export function isInProgress(state) {
   return IN_PROGRESS_STATES.includes(state);

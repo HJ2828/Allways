@@ -335,9 +335,14 @@
   gap: var(--spacing-md);
 }
 .footTargets button {
+  touch-action: none;
+  user-select: none;
   height: var(--drum-foot-target-height);
   background: transparent;
   border-radius: var(--radius-md);
+}
+.footTargets button:active:not(:disabled) {
+  background: transparent;
 }
 .guide {
   position: fixed;

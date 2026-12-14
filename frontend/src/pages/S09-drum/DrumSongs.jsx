@@ -4,7 +4,12 @@ import DrumStage from './DrumStage.jsx';
 import { StopButton } from './DrumPlay.jsx';
 import styles from './Drum.module.css';
 
-export default function DrumSongs({ songs, onChoose, onExit }) {
+export default function DrumSongs({
+  songs,
+  onChoose,
+  onExit,
+  loading = false,
+}) {
   return (
     <DrumStage>
       <StopButton onStop={onExit} />
@@ -15,7 +20,12 @@ export default function DrumSongs({ songs, onChoose, onExit }) {
       <div className={styles.songMascot}>
         <Ieumi motion="wink" size={294} />
       </div>
-      <div className={styles.songs} role="group" aria-label="곡 선택">
+      <div
+        className={styles.songs}
+        role="group"
+        aria-label="곡 선택"
+        aria-busy={loading}
+      >
         {songs.map((song) => {
           const locked = song.locked;
           return (
@@ -24,14 +34,14 @@ export default function DrumSongs({ songs, onChoose, onExit }) {
               variant="ghost"
               className={styles.song}
               data-unlocked={!locked}
-              disabled={locked}
+              disabled={locked || loading}
               onClick={() => onChoose(song)}
             >
               <span>
                 <strong>{song.title}</strong>
                 {song.description && <small>{song.description}</small>}
               </span>
-              <b>{song.bpm} BPM</b>
+              <b>{song.difficulty}</b>
             </Button>
           );
         })}

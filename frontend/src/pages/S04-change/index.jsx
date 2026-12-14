@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { getChangeDetail, getChangeOverview } from '../../api/index.js';
 import ScreenPlaceholder from '../../app/ScreenPlaceholder.jsx';
 import AppBar from '../../components/AppBar.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
-import InsoleIndicator from '../../components/InsoleIndicator.jsx';
 import { ROUTES } from '../../app/routes.js';
+import { getParticipantContext } from '../../api/session.js';
 import { useScreenState } from '../../hooks/useScreenState.js';
 import ChangedView from './ChangedView.jsx';
 import CollectingView from './CollectingView.jsx';
@@ -15,6 +15,7 @@ import DetailView from './DetailView.jsx';
 import EmptyView from './EmptyView.jsx';
 import SimilarView from './SimilarView.jsx';
 import styles from './ChangePage.module.css';
+import AnalysisPage from './AnalysisPage.jsx';
 
 // S-04 변화. 화면 흐름도(v2.5) 순서대로 상태를 하나씩 만듭니다.
 // 지금 있는 상태: default(S-04a 첫 화면, 비교할 날이 없으면 S-04b), S-04a(변화 안내 전체), S-04b(비교할 날 없음),
@@ -44,20 +45,32 @@ function ChangePage() {
   const [result, setResult] = useState({ state: null, data: null });
 
   useEffect(() => {
-    let ignore = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     const load =
       state === 'S-04c'
-        ? getChangeDetail(beforeDate, afterDate)
-        : getChangeOverview(state, compareDate);
-    load.then((data) => {
-      if (!ignore) setResult({ state, data });
-    });
-    return () => {
-      ignore = true;
-    };
+        ? getChangeDetail(beforeDate, afterDate, signal)
+        : getChangeOverview(state, compareDate, signal);
+    load
+      .then((data) => {
+        if (!signal.aborted) setResult({ state, data });
+      })
+      .catch((error) => {
+        if (!signal.aborted) setResult({ state, error });
+      });
+    return () => controller.abort();
   }, [state, beforeDate, afterDate, compareDate]);
 
   if (result.state !== state) return null;
+  if (result.error)
+    return (
+      <HeroGradient variant="morning-light">
+        <AppBar title="변화" />
+        <main className={styles.content} role="alert">
+          {result.error.message}
+        </main>
+      </HeroGradient>
+    );
   const View = result.data && VIEW_BY_KIND[result.data.kind];
   if (!View) return <ScreenPlaceholder screenId="S-04" screenName="변화" />;
   // S-04c 세부 분석은 제목이 "세부 분석"이고, 위쪽 "…과 비교" 줄 대신 이전·이후 날짜 칸을 씁니다
@@ -101,10 +114,7 @@ function ChangePage() {
   return (
     <>
       <HeroGradient variant="morning-light">
-        <AppBar
-          title={isDetail ? '세부 분석' : '변화'}
-          right={<InsoleIndicator time="방금 전" />}
-        />
+        <AppBar title={isDetail ? '세부 분석' : '변화'} />
         <main className={styles.content} data-state={state}>
           {/* S-04b(비교할 날 없음)는 비교하는 날이 없어 "…과 비교" 줄도 없습니다 */}
           {!isDetail && result.data.kind !== 'empty' && (
@@ -145,4 +155,14 @@ function ChangePage() {
   );
 }
 
-export default ChangePage;
+export default function ChangeRoute() {
+  const state = useScreenState();
+  if (getParticipantContext()?.participantType === 'visitor') {
+    return <Navigate to={ROUTES.WALK} replace />;
+  }
+  return ['default', 'S-04a', 'S-04d', 'date-picker'].includes(state) ? (
+    <AnalysisPage />
+  ) : (
+    <ChangePage />
+  );
+}
