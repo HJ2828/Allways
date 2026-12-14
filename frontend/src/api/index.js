@@ -7,15 +7,22 @@ export {
   getAnalysisProgress,
   getTodayWalk,
   getWeekWalks,
+  getWalkHistory,
+  getEmptyWalkHome,
 } from './walk.js';
 export { getDeviceOverview, getDeviceStatus, getInsolePairing } from './device.js';
 export {
   getCalibrationOverview,
   getCalibrationResult,
   getCalibrationSteps,
+  getSensitivityCalibration,
+  getCalibrationSensitivityId,
+  saveCalibrationSensitivity,
 } from './calibration.js';
 export { getMyWalkPrepareChecks, getMyWalkSummary } from './myWalk.js';
 export { getNavBadges } from './nav.js';
+export { getReportRhythm } from './summary.js';
+export { getAnalysisDays, getAIAnalysisComparison } from './aiAnalysis.js';
 export {
   getChangeDetail,
   getChangeOverview,

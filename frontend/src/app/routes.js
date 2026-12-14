@@ -17,7 +17,7 @@ export const ROUTES = Object.freeze({
   DEV_COMPONENTS: '/dev/components',
 });
 
-// 하단 탭이 보이는 화면 (AGENTS.md F5 표의 "하단 탭" 칸). 나머지 화면에서는 숨깁니다.
+// ALLWays 화면의 공통 하단 탭. ThinQ 외출·귀가는 자체 하단 메뉴를 사용합니다.
 export const ROUTES_WITH_BOTTOM_NAV = Object.freeze([
   ROUTES.WALK,
   ROUTES.SUMMARY,
@@ -27,4 +27,6 @@ export const ROUTES_WITH_BOTTOM_NAV = Object.freeze([
   ROUTES.GAME_FISHING,
   ROUTES.GAME_CYCLING,
   ROUTES.DEVICE,
+  ROUTES.MY_WALK,
+  ROUTES.FAMILY,
 ]);

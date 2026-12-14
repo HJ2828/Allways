@@ -1,5 +1,20 @@
 # 공통 컴포넌트
 
+## Ieumi · iPhone/iPad 투명 WebM 대응
+
+- iOS의 Chrome(CriOS)·Safari·Firefox·Edge·인앱 웹뷰와 데스크톱 모드 iPad는 공통 `Ieumi`에서 사용자 제공 v6의 모션별 투명 애니메이션 WebP를 사용합니다. `canPlayType`의 VP9 재생 가능 응답만으로 알파 지원을 판단하지 않습니다.
+- macOS Safari와 WebM 재생 실패도 같은 WebP 대체 경로를 사용합니다. 지원되는 데스크톱·Android 브라우저에서는 WebM을 계속 재생합니다. 원본 WebM·PNG와 기존 props는 변경하지 않습니다.
+- `ieumiVideoSupport.js`에서 플랫폼과 영상 디코딩 지원을 판별하고, `ieumiVideoSupport.test.js`에서 iPhone Chrome·데스크톱 모드 iPad 등의 분기를 검증합니다.
+- WebP는 `IeumiWebp`가 원본 프레임 시간·좌표·알파 합성·이전 프레임 지우기를 적용해 Canvas에 재생합니다. `loop`, `paused`, `holdAt`, `reverse`, `reverseRate`, `onEnded`를 지원하므로 발 들기·자세 유지·자전거 일시정지·연결 모션 전환을 유지합니다. Safari의 미지원 ImageDecoder나 별도 라이브러리는 사용하지 않습니다.
+- 프레임은 현재 표시 크기(최대 360px)로 해당 컴포넌트 수명 동안만 보관합니다. 처음부터 일시정지된 숨은 모션은 재생 시 준비합니다. 이탈 시 fetch·디코딩·타이머·RAF를 취소하고 프레임 참조를 해제합니다.
+- WebP 준비에 실패하거나 15초를 초과하면 기존 투명 PNG로 대체합니다. PNG 대체 시 연결 모션 전환은 기존 `IeumiSwitch`의 6초 안전 타이머를 사용합니다. 발 들기·자세 흐름도 기존 화면의 대체 타이머를 유지합니다.
+
+## HourlyActivityChart · 1시간 단위 활동 그래프
+
+AI리포트의 활동 막대 높이는 `--report-activity-bar-height`(36px)를 사용하며 기존 걸음 리듬 막대 높이(10px)와 분리됩니다. 하단 홈 탭은 같은 주소를 다시 누른 경우에도 오늘 기록으로 초기화하고 화면 맨 위로 이동합니다.
+
+`slots`는 `WalkRecord.hourlyActivity`의 24칸이며 `fromHour`, `walkMinutes`, `steps`를 사용합니다. 홈의 오늘·과거 날짜와 AI리포트가 함께 사용합니다. `variant="report"`는 리포트의 낮은 그래프 높이를 적용합니다. 마우스·포커스·탭으로 말풍선을 열고 그래프 이탈·포커스 해제·Escape로 닫습니다. 양 끝에서는 말풍선 위치를 화면 안으로 조정하고 꼬리는 해당 막대를 가리킵니다. 동작 줄이기 환경에서는 막대 등장 애니메이션을 생략합니다.
+
 화면에서 버튼·카드·배지·그라데이션·이음이가 필요하면 새로 만들지 말고 여기 있는 컴포넌트를 씁니다. (`AGENTS.md` F7)
 이 폴더는 누구나 고칠 수 있습니다. 새 컴포넌트를 만들거나 기능(새 props)을 더하는 것은 자유지만, **기존 props는 바꾸거나 지우지 않습니다** (다른 화면이 깨지지 않게). (`AGENTS.md` F4)
 고친 PR은 제목 앞에 `[공통]`을 붙이고, 아래 확인 페이지에서 기존 컴포넌트가 그대로 보이는지 확인합니다.
@@ -18,13 +33,19 @@
 | `Badge`           | 숫자·점·"실험" 배지                                                    |
 | `HeroGradient`    | 화면 맨 위 그라데이션 배경                                             |
 | `Ieumi`           | 이음이 모션 영상                                                       |
-| `InsoleIndicator` | 상단 바 오른쪽 인솔 표시. 누르면 기기 화면으로                         |
 | `InsoleC4`        | 깔창 한 짝 그림 (확정 디자인 C-4)                                      |
 | `InsoleMap`       | 양발 깔창 그림 (상태 6가지 또는 센서 3곳의 눌림 강도)                  |
 | `StepProgress`    | 진행 막대 ("측정 중 12/20걸음")                                        |
 | `Toggle`          | 켜기/끄기 스위치                                                       |
 | `SettingsRow`     | 설정 한 줄 (제목 + 설명 + 토글)                                        |
 | `BottomSheet`     | 아래에서 올라오는 시트의 틀                                            |
+| `ScrollToTop`     | 본문 맨 아래의 가로로 긴 ‘맨 위로’ 버튼 |
+
+## ScrollToTop
+
+- AI분석·오늘의 AI리포트의 마지막 본문 아래에서 사용합니다. Figma `1251:10487`처럼 높이 56px의 가로로 긴 버건디 버튼이며 본문과 함께 스크롤됩니다. 화면 위에 겹쳐 표시하지 않습니다.
+- `enabled`(기본 true): false이면 숨깁니다. 기록을 표시하는 본문에만 배치하며 스크롤 이벤트를 구독하지 않습니다.
+- 움직임 줄이기 설정에서는 즉시 이동합니다. 기존 화면의 데이터·선택 상태는 변경하지 않습니다.
 
 ---
 
@@ -35,12 +56,12 @@
 | `title`   | 글자 | —      | 화면 제목 (24 SemiBold)                              |
 | `onBack`  | 함수 | 없음   | 넘기면 왼쪽에 뒤로 가기 버튼(S-12-1 모양)이 생깁니다 |
 | `onClose` | 함수 | 없음   | 넘기면 오른쪽에 닫기 버튼(S-12-0 모양)이 생깁니다    |
-| `right`   | 요소 | 없음   | 오른쪽 자리. 보통 `<InsoleIndicator />`를 넣습니다   |
+| `right`   | 요소 | 없음   | 오른쪽 보조 요소 자리 |
 
 - 뒤로·닫기 버튼의 누르는 영역은 48×48입니다. 그림은 Figma처럼 화면 끝에서 20 안쪽에 놓입니다.
 
 ```jsx
-<AppBar title="오늘의 걸음" right={<InsoleIndicator time="방금 전" />} />
+<AppBar title="오늘의 걸음" />
 <AppBar title="준비" onBack={() => navigate(-1)} />
 <AppBar title="내 걸음 만들기" onClose={() => navigate(ROUTES.WALK)} />
 ```
@@ -142,6 +163,8 @@
 
 ## HeroGradient
 
+- `furon-soft`: S-04 AI분석의 Figma 보라·분홍 그라데이션입니다. 기존 variant 값은 유지합니다.
+
 | props      | 값       | 기본값            | 설명                                |
 | ---------- | -------- | ----------------- | ----------------------------------- |
 | `variant`  | 아래 6종 | `'morning-light'` | 그라데이션 종류                     |
@@ -201,16 +224,6 @@
 <IeumiSwitch motion={connected ? 'dance-rhythm' : 'loading'} size={230} />
 <IeumiSwitch motion={leaving ? null : 'dance-rhythm'} onStand={() => navigate(next)} />
 ```
-
-## InsoleIndicator
-
-| props   | 값                                               | 기본값   | 설명                                             |
-| ------- | ------------------------------------------------ | -------- | ------------------------------------------------ |
-| `state` | `'both'` `'right-off'` `'left-off'` `'both-off'` | `'both'` | 켜진 발은 버건디, 꺼진 발은 회색 테두리          |
-| `time`  | 글자                                             | 없음     | 오른쪽 글자 (예: "방금 전"). `both-off`이면 숨김 |
-
-- 누르면 S-01 기기 화면(`/device`)으로 이동합니다. 누르는 영역 높이는 48입니다.
-- "연결됨" 같은 상태 단어는 쓰지 않습니다. (`AGENTS.md` F8)
 
 ## InsoleC4
 
@@ -303,6 +316,10 @@
 
 ## BottomSheet
 
+- `slideIn`(기본 false): true이면 300ms 동안 아래에서 올라오고 배경이 함께 나타납니다. 움직임 줄이기 설정에서는 즉시 표시합니다. S-04 날짜 Dialog에서 사용합니다.
+
+- `labelledBy`(선택): `title`을 생략하고 자식 안에 제목을 둘 때 해당 제목 요소 ID를 전달합니다. 기존 `title` 사용법은 그대로입니다.
+
 | props      | 값         | 기본값 | 설명                                             |
 | ---------- | ---------- | ------ | ------------------------------------------------ |
 | `open`     | true/false | —      | 보이기                                           |
@@ -355,7 +372,14 @@ Figma "Modal Dialog"와 하이파이 "내 기록 모두 지우기 · 확인 창"
 
 ---
 
-## BottomNav · 하던 게임으로 돌아가기
+## BottomNav · 앱 하단 탭
+
+- 앱 화면의 고정 하단 탭은 홈 / AI분석 / 게임 / 기기입니다. 앱의 AI분석 탭은 기존 S-04 경로(`/change`)로 이동합니다.
+- 별도 탭 경로가 없는 내 걸음 만들기·가족 화면은 탭을 표시하고 선택 표시는 두지 않습니다.
+- 센서 보정 흐름은 Figma에 따라 공통 하단 탭을 숨깁니다.
+- 감도 보정용 `InsoleMap sensitivity="low" | "normal" | "high"`는 Figma의 양발 히트맵(256×237)을 표시합니다. 기존 상태·압력·센서 상태 표시 방식과 별도로 사용합니다.
+- `InsoleMap sensitivityValue={0~100}`은 고정된 양발 윤곽 안에서 Figma 기준 센서 3점씩 총 6점의 강도 분포를 계산합니다. 강도를 먼저 합산하고 열화상 색상표로 변환하므로 겹치는 영역이 자연스럽게 연결됩니다. 발 크기와 센서 중심은 고정됩니다.
+- ThinQ 외출·귀가(`/outing`)는 자체 하단 메뉴를 사용합니다.
 
 - 게임 화면이 진행 중일 때 `hooks/gameResume.js`의 `setGameResumePath(주소)`로 자기 주소를 적어 두면, 하단 탭 "게임"이 게임 고르기(`/game`) 대신 그 주소로 갑니다.
 - 게임을 끝내거나 처음으로 돌아가면 `clearGameResumePath()`로 지웁니다. 적어 둔 주소가 없으면 원래대로 `/game`으로 갑니다.

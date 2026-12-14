@@ -64,7 +64,7 @@ function Menu({ flow }) {
     <MenuRows rows={[[ '스마트 루틴', flow.routines ],[ '스마트 진단' ],[ '제품 정보와 보증' ],[ '제품 사용설명서' ]]} flow={flow} />
     <h2 className={styles.groupTitle}>제품 및 앱 활용</h2>
     <Card className={styles.list}>
-      <Button variant="ghost" onClick={() => flow.open('unavailable')}>LG Allways<small>›</small></Button>
+      <Button variant="ghost" onClick={() => flow.open('unavailable')}>LG ALLWays<small>›</small></Button>
       <Button variant="ghost" onClick={() => flow.open('notification-settings')}>알림 설정<small>›</small></Button>
       <Button variant="ghost" data-pending onClick={() => flow.open('unavailable')}>고객지원<small>준비 중</small></Button>
     </Card>

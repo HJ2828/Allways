@@ -10,13 +10,14 @@ import Card from '../../components/Card.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
 import IeumiSwitch from '../../components/IeumiSwitch.jsx';
 import styles from './ConnectView.module.css';
+import loadingStyles from './ReconnectView.module.css';
 
 // 연결 전 (state=S-01c-1, Figma 프로토타입 "S-01c")
 // 이음이 모션은 지금 동작을 끝까지 마치고(선 자세) 다음 모션으로 넘어갑니다 (IeumiSwitch).
 // 1) 시작: 인사하는 이음이 + "연결을 시작할게요" (2초가 지나고 인사 한 번을 마치면 찾기로)
 // 2) 찾기: 로딩 중 이음이 + Figma 안내 문구, 왼발 → 오른발 깔창 줄이 차례로 나타남
 //    찾는 중인 깔창은 "찾는 중" 뒤의 점이 하나씩 나타나기를 3번 반복한 뒤 연결됨으로 바뀜
-// 3) 양발 연결됨: 이음이가 다시 춤추고 [양발 연결하기]가 버건디로 켜짐
+// 3) 양발 연결됨: 이음이가 다시 춤추고 [내 걸음 만들기]가 버건디로 켜짐
 // 4) 누르면 이음이만 남기고 나머지가 사라지고, 이음이가 춤을 마치고 서면 S-12-0으로
 // 실제 블루투스 연결은 이번 범위가 아니라서 시간이 지나면 연결된 것으로 보여 줍니다.
 
@@ -30,7 +31,7 @@ const SIDE_LABEL = { left: '왼발 인솔', right: '오른발 인솔' };
 const ICON = { connected: connectedIcon, searching: searchingIcon };
 
 // 점 1~3개를 DOT_ROUNDS번 반복하고, 마지막 점 세 개를 보여 준 뒤 onDone(side)를 부릅니다.
-function SearchingDots({ side, onDone }) {
+export function SearchingDots({ side, onDone }) {
   const [step, setStep] = useState(0);
 
   useEffect(() => {
@@ -125,7 +126,10 @@ function ConnectView() {
       </div>
 
       {phase === 'intro' ? (
-        <h1 className={`${styles.title} ${styles.intro}`}>연결을 시작할게요</h1>
+        <div className={`${styles.intro} ${loadingStyles.intro}`} role="status">
+          <h1 className={styles.title}>연결을 시작할게요</h1>
+          <span className={loadingStyles.spinner} aria-hidden="true" />
+        </div>
       ) : (
         <>
           <div className={`${styles.heading} ${styles.fadeIn}`}>
@@ -174,7 +178,7 @@ function ConnectView() {
               onClick={leave}
               disabled={!allConnected}
             >
-              양발 연결하기
+              내 걸음 만들기
             </Button>
           </BottomActions>
         </>

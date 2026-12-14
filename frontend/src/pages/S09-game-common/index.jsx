@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router';
 import { getGameChoices } from '../../api/game.js';
 import { ROUTES } from '../../app/routes.js';
 import AppBar from '../../components/AppBar.jsx';
-import InsoleIndicator from '../../components/InsoleIndicator.jsx';
 import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
@@ -57,7 +56,7 @@ function GameChoices({ screenState }) {
 
   return (
     <HeroGradient variant="morning-light">
-      <AppBar title="게임" right={<InsoleIndicator time="방금 전" />} />
+      <AppBar title="게임" />
       <main className={styles.content}>
         <div className={styles.choices} role="group" aria-label="게임 선택">
           {games.map((game) => {

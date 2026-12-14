@@ -37,6 +37,7 @@ export function createRun(game, song, random = Math.random) {
     bestCombo: 0,
     fastestBpm: song.bpm,
     feedback: null,
+    feedbackBySide: {},
     feedbackUntilMs: 0,
     bannerUntilMs: 0,
     tempoLevel: 0,
@@ -46,13 +47,11 @@ export function createRun(game, song, random = Math.random) {
 
 export function advance(game, song, previous, elapsedMs) {
   if (previous.phase !== 'playing') return previous;
-  const time = Math.min(
-    game.durationMs,
-    Math.max(previous.elapsedMs, elapsedMs),
-  );
+  const durationMs = song.durationMs ?? game.durationMs;
+  const time = Math.min(durationMs, Math.max(previous.elapsedMs, elapsedMs));
   let run = { ...previous, elapsedMs: time };
   const level = Math.min(2, Math.floor(time / game.tempoChangeMs));
-  if (!song.chart && level > run.tempoLevel && time < game.durationMs) {
+  if (!song.chart && level > run.tempoLevel && time < durationMs) {
     run.tempoLevel = level;
     run.bannerUntilMs = time + 1600;
   }
@@ -64,6 +63,10 @@ export function advance(game, song, previous, elapsedMs) {
   run.notes = run.notes.map((note) => {
     if (!note.result && time > note.atMs + game.hitWindowMs) {
       missed = note;
+      run.feedbackBySide = {
+        ...run.feedbackBySide,
+        [note.side]: { type: 'miss', side: note.side, untilMs: time + 650 },
+      };
       return { ...note, result: 'miss' };
     }
     return note;
@@ -73,8 +76,7 @@ export function advance(game, song, previous, elapsedMs) {
     run.feedback = { type: 'miss', side: missed.side };
     run.feedbackUntilMs = time + 650;
   }
-  if (time >= game.durationMs)
-    run = { ...run, phase: 'result', completed: true };
+  if (time >= durationMs) run = { ...run, phase: 'result', completed: true };
   return run;
 }
 
@@ -96,6 +98,15 @@ export function hit(game, song, previous, side, elapsedMs) {
     )[0];
   if (!target) return run; // 빈 입력에는 감점하지 않습니다. 노트를 놓쳤을 때만 콤보를 초기화합니다.
   const combo = run.combo + 1;
+  const feedback = {
+    type:
+      side === 'right' && combo >= 10
+        ? 'kick-combo'
+        : side === 'left'
+          ? 'hihat-success'
+          : 'kick-success',
+    side,
+  };
   return {
     ...run,
     notes: run.notes.map((note) =>
@@ -104,17 +115,23 @@ export function hit(game, song, previous, side, elapsedMs) {
     hits: run.hits + 1,
     combo,
     bestCombo: Math.max(run.bestCombo, combo),
-    feedback: {
-      type:
-        side === 'right' && combo >= 10
-          ? 'kick-combo'
-          : side === 'left'
-            ? 'hihat-success'
-            : 'kick-success',
-      side,
+    feedback,
+    feedbackBySide: {
+      ...run.feedbackBySide,
+      [side]: { ...feedback, untilMs: run.elapsedMs + 650 },
     },
     feedbackUntilMs: run.elapsedMs + 650,
   };
+}
+
+export function activeFeedbacks(run) {
+  const feedbacks = Object.values(run.feedbackBySide ?? {}).filter(
+    (item) => item.untilMs > run.elapsedMs,
+  );
+  // 디자인 미리보기와 기존 저장 데이터도 지원합니다.
+  if (!feedbacks.length && run.feedback && run.feedbackUntilMs > run.elapsedMs)
+    return [run.feedback];
+  return feedbacks;
 }
 
 export function stopRun(run) {

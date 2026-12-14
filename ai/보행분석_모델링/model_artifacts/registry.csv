@@ -1,0 +1,3 @@
+﻿created_at,task,model,imbalance,path,val_pr_auc,test_pr_auc,test_macro_f1,quick
+2026-12-08T10:36:34,A,rf,none,model_artifacts\task_a\20261208_103634_rf_none,0.9228449868884232,0.9311507830303559,0.8742048751202217,False
+2026-12-08T10:46:30,B,tcn_seq,,model_artifacts\task_b\20261208_104630_tcn_seq,,,,False

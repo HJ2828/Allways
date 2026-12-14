@@ -14,7 +14,7 @@ test('곡 기록과 순차 해제: 초기·중단·실패·성공·최고 기록
     let songs = getDrumSongs();
     assert.deepEqual(songs.map((s) => s.locked), [false, true, true]);
     assert.equal(songs[0].description, '');
-    assert.equal(songs[1].description, '잠김 · 행진 성공 시 열림');
+    assert.equal(songs[1].description, '잠김 · 고양이 춤 성공 시 열림');
     finish('jangdan', 99, true);
     assert.equal(getDrumSongs()[1].hasRecord, false);
     finish('march', 5, false);

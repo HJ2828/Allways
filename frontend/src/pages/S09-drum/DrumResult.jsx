@@ -32,8 +32,8 @@ export default function DrumResult({
             <dd>{run.bestCombo}</dd>
           </div>
           <div>
-            <dt>가장 빠른 박자</dt>
-            <dd>{run.fastestBpm} BPM</dd>
+            <dt>난이도</dt>
+            <dd>{song.difficulty}</dd>
           </div>
         </dl>
         {difference > 0 && <p>지난번보다 {difference}회 더 밟았어요</p>}

@@ -33,7 +33,7 @@ function AnalyzingView({ data }) {
         <p className={styles.activitySummary}>
           {today.walkMinutes}분 동안 {formatNumber(today.steps)}걸음 걸었어요.
         </p>
-        <WalkTimeline minutesByTwoHours={today.minutesByTwoHours} />
+        <WalkTimeline hourlyActivity={today.hourlyActivity} />
       </div>
 
       <ProgressRing percent={percent} label="분석 준비 중">

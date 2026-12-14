@@ -1,6 +1,5 @@
 import AppBar from '../../components/AppBar.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
-import InsoleIndicator from '../../components/InsoleIndicator.jsx';
 import { FISH_ART, STARS_ART } from './fishArt.js';
 import { RARITY_LABEL } from './fishingRun.js';
 import styles from './Collection.module.css';
@@ -18,7 +17,6 @@ function Collection({ fish, foundFishIds, allFound = false, onBack }) {
       <AppBar
         title="게임"
         onBack={onBack}
-        right={<InsoleIndicator time="방금 전" />}
       />
       <main className={styles.content}>
         <div className={styles.header}>

@@ -4,7 +4,6 @@ import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
-import InsoleIndicator from '../../components/InsoleIndicator.jsx';
 import mapCard from '../../assets/cycling/map-card.svg';
 import mapDeco from '../../assets/cycling/map-deco.svg';
 import styles from './TravelMap.module.css';
@@ -48,7 +47,7 @@ function TravelMap({ stops, stamped, target, complete, onStart }) {
 
   return (
     <HeroGradient variant="morning-light">
-      <AppBar title="게임" right={<InsoleIndicator time="방금 전" />} />
+      <AppBar title="게임" />
       <main className={styles.content}>
         <h1 className={styles.title}>자전거 여행 지도</h1>
         <p className={styles.description}>

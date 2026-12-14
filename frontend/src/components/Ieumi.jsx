@@ -3,21 +3,22 @@ import {
   PLAY_ONCE_MOTIONS,
   POSTER_BY_MOTION,
   VIDEO_BY_MOTION,
+  WEBP_BY_MOTION,
 } from './ieumiMotions.js';
 import styles from './Ieumi.module.css';
+import { canUseAlphaWebm } from './ieumiVideoSupport.js';
+import IeumiWebp from './IeumiWebp.jsx';
 
-// 투명 배경 WebM을 제대로 못 그리는 브라우저(Safari 계열)에서는 처음부터 정지 그림을 보여줍니다.
-function canPlayAlphaWebm() {
-  if (typeof document === 'undefined') return false;
-  const probe = document.createElement('video');
-  if (!probe.canPlayType('video/webm; codecs="vp9"')) return false;
-  const ua = navigator.userAgent;
-  const isSafari =
-    /Safari\//.test(ua) &&
-    !/(Chrome|Chromium|CriOS|Edg|OPR|Android)\//.test(ua);
-  return !isSafari;
-}
-const SUPPORTS_ALPHA_WEBM = canPlayAlphaWebm();
+// iPhone Chrome(CriOS)도 투명 WebM 대신 WebP를 사용합니다.
+const SUPPORTS_ALPHA_WEBM =
+  typeof document !== 'undefined' &&
+  typeof navigator !== 'undefined' &&
+  canUseAlphaWebm({
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    maxTouchPoints: navigator.maxTouchPoints,
+    canPlayType: (type) => document.createElement('video').canPlayType(type),
+  });
 
 // motion: 모션 이름 (IEUMI_MOTIONS 중 하나)
 // loop: 반복 재생 (기본 true, appear만 기본 false) / size: 가로·세로 크기 px (기본 140)
@@ -96,6 +97,24 @@ function Ieumi({
   }
 
   if (!SUPPORTS_ALPHA_WEBM || videoFailed) {
+    const webp = WEBP_BY_MOTION[motion];
+    if (webp) {
+      return (
+        <IeumiWebp
+          key={`${motion}-${size}`}
+          src={webp}
+          poster={poster}
+          className={classes}
+          size={size}
+          loop={shouldLoop}
+          paused={paused}
+          reverse={reverse}
+          reverseRate={reverseRate}
+          holdAt={holdAt}
+          onEnded={onEnded}
+        />
+      );
+    }
     return (
       <img
         className={classes}

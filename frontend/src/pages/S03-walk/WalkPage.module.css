@@ -151,3 +151,21 @@
   line-height: var(--font-label-line);
   color: var(--color-text-secondary);
 }
+
+.homeLinks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+  margin-block-start: calc(var(--spacing-2xl) + var(--spacing-xl));
+}
+
+.reportLink {
+  border-radius: var(--radius-sm);
+  background:
+    url('../../assets/walk/ai-report-sunset.svg') center / cover no-repeat,
+    var(--gradient-sunset-glow);
+}
+
+.reportLink > a {
+  background-color: transparent;
+}

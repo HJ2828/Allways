@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drumMock as game } from '../../mocks/drum.js';
+import { drumMock } from '../../mocks/drum.js';
 import {
   advance,
   bpmAt,
@@ -18,7 +18,13 @@ import {
   unlockDisco,
 } from './drumProgress.js';
 
-const song = game.songs[0];
+const song = {
+  ...drumMock.songs[0],
+  chart: null,
+  audioUrl: null,
+  durationMs: undefined,
+};
+const game = { ...drumMock, songs: [song, ...drumMock.songs.slice(1)] };
 const playing = () => ({ ...createRun(game, song, () => 0), phase: 'playing' });
 test('랜덤 노트는 1분 범위에서 한 번 생성되고 좌우가 바뀔 수 있다', () => {
   let i = 0;

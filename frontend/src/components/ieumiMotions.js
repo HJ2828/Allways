@@ -12,6 +12,11 @@ const posters = import.meta.glob('../assets/character/poster/*.png', {
   query: '?url',
   import: 'default',
 });
+const webps = import.meta.glob('../assets/character/webp/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
 
 const motionName = (path) =>
   path
@@ -27,6 +32,7 @@ const toMap = (files) =>
 
 export const VIDEO_BY_MOTION = toMap(videos);
 export const POSTER_BY_MOTION = toMap(posters);
+export const WEBP_BY_MOTION = toMap(webps);
 export const IEUMI_MOTIONS = Object.freeze(Object.keys(VIDEO_BY_MOTION));
 
 // 기본으로 한 번만 재생하는 모션 (등장 연출은 반복하면 어색함)

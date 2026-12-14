@@ -19,6 +19,7 @@ import {
   catchFish,
   createRun,
   findFish,
+  nextFish,
   SEA_PHASES,
   sampleCatch,
   sampleRun,
@@ -145,7 +146,7 @@ function FishingPage() {
   );
 
   function renderScreen() {
-    const played = run.catches.length > 0;
+    const played = run.catches.length > 0 || run.missedCount > 0;
 
     const handleCaught = () => {
       const result = catchFish(game, run);
@@ -162,6 +163,23 @@ function FishingPage() {
       setLastRecord(null);
       goTo('today-sea');
     };
+
+    if (state === 'lost') {
+      return (
+        <Catch
+          lost
+          fish={nextFish(game, run)}
+          onStop={() => {
+            setRun((current) => ({
+              ...current,
+              missedCount: Math.max(1, current.missedCount ?? 0),
+            }));
+            goTo('result');
+          }}
+          onAgain={() => goTo('cast')}
+        />
+      );
+    }
 
     if (CATCH_STATES.includes(state)) {
       const rarity = RARITY_BY_CATCH_STATE[state];
@@ -225,6 +243,13 @@ function FishingPage() {
             phase={phase}
             game={game}
             foundFishIds={run.foundFishIds}
+            onFishLost={() => {
+              setRun((current) => ({
+                ...current,
+                missedCount: (current.missedCount ?? 0) + 1,
+              }));
+              goTo('lost');
+            }}
             onStop={() => {
               // 하던 판을 지우고 낚시 첫 화면(오늘의 바다)으로. 찾은 물고기(도감)는 그대로.
               // 이미 첫 화면이면 게임 고르기(/game)로 나감
