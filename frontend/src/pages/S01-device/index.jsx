@@ -237,7 +237,8 @@ function DeviceDashboard({ data, state, setScreenState }) {
           <div className={styles.settingsRows}>
             <Link
               className={styles.detailRow}
-              to={`${ROUTES.DEVICE}?state=reconnect`}
+              to={ROUTES.MY_WALK}
+              state={{ returnTo: ROUTES.DEVICE }}
             >
               <span>내 걸음 다시 만들기</span>
               <Chevron />
@@ -281,7 +282,7 @@ function DeviceDashboard({ data, state, setScreenState }) {
             <Button
               variant="secondary"
               className={styles.neutralButton}
-              onClick={connect}
+              onClick={() => setScreenState('reconnect')}
             >
               다시 연결
             </Button>
