@@ -372,10 +372,12 @@ export {};
  * @property {string} title
  * @property {string} description
  * @property {number} bpm
+ * @property {'쉬움'|'보통'|'어려움'} difficulty 화면에 표시하는 곡 난이도
  * @property {number} previousHits
  * @property {boolean} [hasRecord] 해당 곡의 저장 기록 유무
  * @property {boolean} locked
  * @property {string|null} audioUrl
+ * @property {number} [durationMs] 곡 길이(밀리초), 재생 전 디코딩한 실제 길이로 보정
  * @property {{atMs: number, side: 'left'|'right'}[]|null} chart
  */
 

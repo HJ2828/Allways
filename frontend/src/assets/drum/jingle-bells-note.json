@@ -1,0 +1,279 @@
+{
+ "title": "Jingle Bells",
+ "audio": "jingle-bells-short.mp3",
+ "bpm": 99.4,
+ "offset": 2.142,
+ "lanes": 2,
+ "laneNames": [
+  "왼발",
+  "오른발"
+ ],
+ "difficulty": "easy",
+ "notes": [
+  {
+   "time": 2.142,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 2.606,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 3.21,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 3.806,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 4.372,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 5.016,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 5.614,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 6.199,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 6.817,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 7.404,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 7.994,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 8.59,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 9.174,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 9.762,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 10.373,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 10.978,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 11.579,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 12.259,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 12.827,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 13.423,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 13.993,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 14.627,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 15.223,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 15.813,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 16.419,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 17,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 17.602,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 18.161,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 18.869,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 19.378,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 20.001,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 20.585,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 21.17,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 21.85,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 22.4,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 23.028,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 23.624,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 24.229,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 24.836,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 25.4,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 25.99,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 26.582,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 27.195,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 27.787,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 28.478,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 29.216,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 29.664,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 30.138,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 30.72,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 31.332,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 31.654,
+   "lane": 1,
+   "type": "lyric"
+  },
+  {
+   "time": 32.11,
+   "lane": 0,
+   "type": "lyric"
+  },
+  {
+   "time": 32.11,
+   "lane": 1,
+   "type": "lyric"
+  }
+ ]
+}

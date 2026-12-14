@@ -11,7 +11,7 @@ import missGlow from '../../assets/drum/miss-glow.svg';
 import feetLeft from '../../assets/drum/feet-left.svg';
 import feetRight from '../../assets/drum/feet-right.svg';
 import DrumStage, { DrumKit } from './DrumStage.jsx';
-import { bpmAt, viewState } from './drumRun.js';
+import { activeFeedbacks, viewState } from './drumRun.js';
 import styles from './Drum.module.css';
 
 export function DrumCountdown({ run, game, onStop }) {
@@ -45,8 +45,10 @@ export function StopButton({ onStop }) {
 }
 
 export default function DrumPlay({ run, game, song, onStop, onPress }) {
+  const durationMs = song.durationMs ?? game.durationMs;
   const state = viewState(run);
   const feedback = run.feedbackUntilMs > run.elapsedMs ? run.feedback : null;
+  const feedbacks = activeFeedbacks(run);
   const next = run.notes.find(
     (note) => !note.result && note.atMs >= run.elapsedMs - game.hitWindowMs,
   );
@@ -83,21 +85,16 @@ export default function DrumPlay({ run, game, song, onStop, onPress }) {
       <StopButton onStop={onStop} />
       <strong className={styles.hits}>{run.hits}회</strong>
       <div className={styles.hud}>
-        <p>
-          드럼 합주 · {song.chart ? song.bpm : bpmAt(game, song, run.elapsedMs)}{' '}
-          BPM
-        </p>
+        <p>드럼 합주 · {song.difficulty}</p>
         <div
           className={styles.timeTrack}
           role="progressbar"
           aria-label="연주 진행"
           aria-valuemin={0}
-          aria-valuemax={60}
+          aria-valuemax={Math.ceil(durationMs / 1000)}
           aria-valuenow={Math.floor(run.elapsedMs / 1000)}
         >
-          <span
-            style={{ width: `${(run.elapsedMs / game.durationMs) * 100}%` }}
-          />
+          <span style={{ width: `${(run.elapsedMs / durationMs) * 100}%` }} />
         </div>
       </div>
       {run.combo > 0 && (
@@ -137,29 +134,43 @@ export default function DrumPlay({ run, game, song, onStop, onPress }) {
               </span>
             );
           })}
-        {feedback && (
-          <div className={styles.glow} data-side={feedback.side}>
-            <img src={success ? hitGlow : missGlow} alt="" />
-            <strong>{success ? '좋아요!' : '괜찮아요'}</strong>
+        {feedbacks.map((item) => (
+          <div key={item.side} className={styles.glow} data-side={item.side}>
+            <img src={item.type !== 'miss' ? hitGlow : missGlow} alt="" />
+            <strong>{item.type !== 'miss' ? '좋아요!' : '괜찮아요'}</strong>
           </div>
-        )}
+        ))}
       </div>
-      <DrumKit feedback={feedback} />
+      <DrumKit feedback={feedback} feedbacks={feedbacks} />
       <div className={styles.footTargets}>
         <Button
           variant="ghost"
           aria-label="왼발 하이햇"
-          onClick={() => onPress('left')}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            onPress('left');
+          }}
+          onClick={(event) => {
+            if (event.detail === 0) onPress('left');
+          }}
         />
         <Button
           variant="ghost"
           aria-label="오른발 킥"
-          onClick={() => onPress('right')}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            onPress('right');
+          }}
+          onClick={(event) => {
+            if (event.detail === 0) onPress('right');
+          }}
         />
       </div>
       {state === 'tempo-up' ? (
         <div className={styles.tempoBanner} role="status">
-          박자가 조금 빨라져요 · {bpmAt(game, song, run.elapsedMs)}
+          박자가 조금 빨라져요
         </div>
       ) : (
         <Card className={styles.guide}>

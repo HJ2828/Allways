@@ -1,4 +1,4 @@
-const KEY = 'allways:drum-run:v1';
+const KEY = 'allways:drum-run:v2'; // 실제 음원·노트 연결 전의 랜덤 판은 복원하지 않습니다.
 const UNLOCK = 'allways:drum-disco:v1';
 
 export function loadDrumRun(game) {
@@ -18,7 +18,7 @@ export function loadDrumRun(game) {
     )
       return null;
     if (
-      saved.elapsedMs >= game.durationMs ||
+      saved.elapsedMs >= (song.durationMs ?? game.durationMs) ||
       saved.countdownElapsedMs > game.countdownMs
     )
       return null;

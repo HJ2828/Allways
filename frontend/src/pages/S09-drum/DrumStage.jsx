@@ -29,30 +29,27 @@ export default function DrumStage({ children, bright = false }) {
   );
 }
 
-export function DrumKit({ countdown = false, feedback }) {
+export function DrumKit({
+  countdown = false,
+  feedback,
+  feedbacks = feedback ? [feedback] : [],
+}) {
+  const hihatSuccess = feedbacks.some(
+    (item) => item.side === 'left' && item.type !== 'miss',
+  );
+  const kickSuccess = feedbacks.some(
+    (item) => item.side === 'right' && item.type !== 'miss',
+  );
   return (
     <div
       className={`${styles.kit} ${countdown ? styles.countdownKit : ''}`}
       aria-hidden="true"
     >
       <div className={styles.hihat}>
-        <img
-          src={feedback?.type === 'hihat-success' ? hihatHit : hihat}
-          alt=""
-        />
+        <img src={hihatSuccess ? hihatHit : hihat} alt="" />
       </div>
-      <div
-        className={styles.kick}
-        data-hit={feedback?.side === 'right' && feedback?.type !== 'miss'}
-      >
-        <img
-          src={
-            feedback?.side === 'right' && feedback?.type !== 'miss'
-              ? kickHit
-              : kick
-          }
-          alt=""
-        />
+      <div className={styles.kick} data-hit={kickSuccess}>
+        <img src={kickSuccess ? kickHit : kick} alt="" />
       </div>
       {countdown && (
         <>
