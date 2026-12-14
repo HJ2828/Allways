@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
 import { getReportRhythm, getTodayWalk } from '../../api/index.js';
+import { getDailySummary } from '../../api/analysisServer.js';
+import { getParticipantContext } from '../../api/session.js';
+import { liveApiEnabled } from '../../api/transport.js';
+import { Navigate } from 'react-router';
+import { ROUTES } from '../../app/routes.js';
 import AppBar from '../../components/AppBar.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
@@ -22,27 +27,39 @@ function formatDate(dateString) {
   return `${month}월 ${day}일 · ${WEEKDAYS[date.getDay()]}요일`;
 }
 
-function SummaryPage() {
+function SummaryContent() {
   const [rhythm, setRhythm] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [result, setResult] = useState({ status: 'loading', data: null });
   const [tomorrowRef, tomorrowVisible] = useInView(0.45, '0px 0px -96px 0px');
 
   useEffect(() => {
-    let active = true;
-    Promise.all([getTodayWalk(), getReportRhythm()])
-      .then(([data, rhythmSlots]) => {
-        if (active) {
-          setResult({ status: 'ready', data });
-          setRhythm(rhythmSlots);
-        }
+    const controller = new AbortController();
+    const { signal } = controller;
+    getTodayWalk({ signal })
+      .then((data) => {
+        if (signal.aborted) return;
+        setResult({ status: 'ready', data });
+        if (!data) return;
+        getReportRhythm(data.date, signal)
+          .then((slots) => {
+            if (!signal.aborted) setRhythm(slots);
+          })
+          .catch(() => {});
+        if (liveApiEnabled)
+          getDailySummary(data.date, 'daily', signal)
+            .then((value) => {
+              if (!signal.aborted) setSummary(value.textLines);
+            })
+            .catch(() => {});
       })
       .catch((error) => {
         if (import.meta.env.DEV)
           console.warn('[S-08] 오늘 요약을 불러오지 못했어요', error);
-        if (active) setResult({ status: 'error', data: null });
+        if (!signal.aborted) setResult({ status: 'error', data: null });
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, []);
 
@@ -88,7 +105,9 @@ function SummaryPage() {
 
             <section className={styles.greeting}>
               <h2>오늘도 수고했어요</h2>
-              <p>하루의 걸음을 함께 돌아봐요.</p>
+              <p aria-live="polite">
+                {summary?.[0] ?? '하루의 걸음을 함께 돌아봐요.'}
+              </p>
             </section>
 
             <section className={styles.metrics} aria-label="오늘 걸음 요약">
@@ -97,7 +116,9 @@ function SummaryPage() {
                 <span>오늘의 걸음</span>
               </div>
               <div>
-                <strong>{data.walkMinutes}분</strong>
+                <strong>
+                  {data.walkMinutes == null ? '—' : data.walkMinutes + '분'}
+                </strong>
                 <span>함께 걸은 시간</span>
               </div>
             </section>
@@ -112,7 +133,9 @@ function SummaryPage() {
             >
               <p className={styles.tomorrowLabel}>내일의 걸음</p>
               <h2>내일도 오늘처럼</h2>
-              <p>편안하게 걸어 보세요.</p>
+              <p aria-live="polite">
+                {summary?.[1] ?? '편안하게 걸어 보세요.'}
+              </p>
               <div
                 className={styles.tomorrowIllustration}
                 aria-hidden="true"
@@ -129,4 +152,9 @@ function SummaryPage() {
   );
 }
 
-export default SummaryPage;
+export default function SummaryPage() {
+  if (getParticipantContext()?.participantType === 'visitor') {
+    return <Navigate to={ROUTES.WALK} replace />;
+  }
+  return <SummaryContent />;
+}

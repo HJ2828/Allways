@@ -1,6 +1,16 @@
 export const RHYTHM_DURATION_SEC = 6;
 
-export function createRhythmBeats(leftSec, rightSec) {
+export function createRhythmBeats(leftSec, rightSec, beatIntervalSec) {
+  if (beatIntervalSec !== undefined) {
+    if (!Number.isFinite(beatIntervalSec) || beatIntervalSec <= 0) return [];
+    return Array.from(
+      { length: Math.ceil(RHYTHM_DURATION_SEC / beatIntervalSec) },
+      (_, index) => ({
+        side: index % 2 ? 'right' : 'left',
+        at: index * beatIntervalSec,
+      }),
+    );
+  }
   if (
     ![leftSec, rightSec].every((value) => Number.isFinite(value) && value > 0)
   )

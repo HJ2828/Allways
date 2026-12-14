@@ -6,6 +6,9 @@ import {
   walkHistory,
 } from '../mocks/walk.js';
 import { respond } from './respond.js';
+import { liveApiEnabled } from './transport.js';
+import { participantRequest } from './session.js';
+import { getServerWalk, getServerWeek, todayInSeoul } from './walkServer.js';
 
 const CLEARED_KEY = 'allways.demo.walk-records-cleared';
 
@@ -19,6 +22,7 @@ export function restoreWalkRecords() {
 }
 
 export function areWalkRecordsCleared() {
+  if (liveApiEnabled) return false;
   return window.localStorage.getItem(CLEARED_KEY) === 'true';
 }
 
@@ -26,7 +30,8 @@ export function areWalkRecordsCleared() {
  * 오늘의 걸음 기록
  * @returns {Promise<import('./types.js').WalkRecord | null>}
  */
-export function getTodayWalk() {
+export function getTodayWalk({ date, signal } = {}) {
+  if (liveApiEnabled) return getServerWalk(date, signal);
   return respond(areWalkRecordsCleared() ? null : todayWalk);
 }
 
@@ -34,7 +39,8 @@ export function getTodayWalk() {
  * 오늘을 포함한 최근 7일의 걸음 기록 여부
  * @returns {Promise<import('./types.js').WeekDay[]>}
  */
-export function getWeekWalks() {
+export function getWeekWalks({ signal } = {}) {
+  if (liveApiEnabled) return getServerWeek(signal);
   return respond(areWalkRecordsCleared() ? [] : weekWalks);
 }
 
@@ -42,12 +48,29 @@ export function getWeekWalks() {
  * 홈의 과거 날짜별 걸음 기록. 기록 삭제 시 과거 데이터도 반환하지 않습니다.
  * @returns {Promise<Array<Pick<import('./types.js').WalkRecord, 'date' | 'steps' | 'walkMinutes' | 'minutesByTwoHours' | 'hourlyActivity'>>>}
  */
-export function getWalkHistory() {
+export async function getWalkHistory({ week, signal } = {}) {
+  if (liveApiEnabled) {
+    const days = week ?? (await getServerWeek(signal));
+    const records = await Promise.all(
+      days
+        .filter((day) => !day.isToday && day.walked)
+        .map((day) => getServerWalk(day.date, signal)),
+    );
+    return records.filter(Boolean);
+  }
   return respond(areWalkRecordsCleared() ? [] : walkHistory);
 }
 
 // 오늘 기록이 없는 홈의 표시 데이터. 전체 삭제 시 과거 7일도 비웁니다.
-export function getEmptyWalkHome() {
+export async function getEmptyWalkHome({ week, signal } = {}) {
+  if (liveApiEnabled) {
+    const days = week ?? (await getServerWeek(signal));
+    return {
+      date: days.find((day) => day.isToday)?.date ?? todayInSeoul(),
+      week: days,
+      hourlyActivity: [],
+    };
+  }
   return respond({
     ...emptyWalkHome,
     week: emptyWalkHome.week.map((day) => ({
@@ -61,7 +84,15 @@ export function getEmptyWalkHome() {
  * 보행 지표 분석 준비 진행도 (양발 유효 걸음 수)
  * @returns {Promise<import('./types.js').AnalysisProgress>}
  */
-export function getAnalysisProgress() {
+export async function getAnalysisProgress({ signal } = {}) {
+  if (liveApiEnabled) {
+    const data = await participantRequest('analysis-progress', { signal });
+    return {
+      leftSteps: data.left_steps,
+      rightSteps: data.right_steps,
+      requiredSteps: data.required_steps,
+    };
+  }
   return respond(
     areWalkRecordsCleared()
       ? {

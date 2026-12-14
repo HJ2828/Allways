@@ -16,6 +16,10 @@
   border-top: 1px solid var(--color-border-default);
 }
 
+.nav[data-visitor='true'] {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .tab {
   position: relative;
   display: flex;
@@ -58,7 +62,8 @@
   position: absolute;
   inset: 0;
   mask:
-    url('../assets/icons/nav-game-shape.svg') center calc(50% + 0.43px) no-repeat,
+    url('../assets/icons/nav-game-shape.svg') center calc(50% + 0.43px)
+      no-repeat,
     url('../assets/icons/nav-game-dot.svg') 17px 8.98px no-repeat,
     url('../assets/icons/nav-game-dot.svg') 15px 11.98px no-repeat;
 }

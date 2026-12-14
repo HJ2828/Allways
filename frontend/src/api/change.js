@@ -1,6 +1,25 @@
 import { changeOverview, compareDays } from '../mocks/change.js';
 import { respond } from './respond.js';
 import { areWalkRecordsCleared } from './walk.js';
+import { participantRequest } from './session.js';
+import { liveApiEnabled } from './transport.js';
+import { todayInSeoul, offsetDay } from './walkServer.js';
+import { getServerComparison } from './analysisServer.js';
+
+function mapChangeResponse(value) {
+  if (Array.isArray(value)) return value.map(mapChangeResponse);
+  if (value == null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, field]) => [
+      key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase()),
+      mapChangeResponse(field),
+    ]),
+  );
+}
+
+async function requestChange(path, query, signal) {
+  return mapChangeResponse(await participantRequest(path, { query, signal }));
+}
 
 // 비교할 수 있는 이전 날. 기기 화면에서 [내 기록 지우기]를 하면 하나도 없습니다.
 function comparableDays() {
@@ -18,7 +37,9 @@ function comparableDays() {
  * @param {string} [compareDate] 고른 비교할 날 (YYYY-MM-DD)
  * @returns {Promise<import('./types.js').ChangeOverview | import('./types.js').ChangeDetail | import('./types.js').ChangeEmpty | null>} 아직 만들지 않은 상태면 null
  */
-export function getChangeOverview(state, compareDate) {
+export function getChangeOverview(state, compareDate, signal) {
+  if (liveApiEnabled)
+    return requestChange('change', { compare_date: compareDate }, signal);
   if (state === 'default' && comparableDays().length === 0) {
     return respond(changeOverview['S-04b']);
   }
@@ -62,7 +83,13 @@ function toDetailDayName(day, todayDate) {
  * @param {string} [afterDate] 이후 날 (YYYY-MM-DD). 없으면 오늘
  * @returns {Promise<import('./types.js').ChangeDetail>}
  */
-export function getChangeDetail(beforeDate, afterDate) {
+export function getChangeDetail(beforeDate, afterDate, signal) {
+  if (liveApiEnabled)
+    return requestChange(
+      'change/detail',
+      { before: beforeDate, after: afterDate },
+      signal,
+    );
   const base = changeOverview['S-04c'];
   const { today } = compareDays;
   const all = [today, ...compareDays.days, ...compareDays.olderDays];
@@ -94,7 +121,31 @@ export function getChangeDetail(beforeDate, afterDate) {
  * @param {{ includeToday?: boolean }} [options] includeToday: 맨 위에 오늘도 넣기 (S-04c [이후] 칸)
  * @returns {Promise<import('./types.js').CompareDayList>}
  */
-export function getCompareDays({ includeToday = false } = {}) {
+export async function getCompareDays({ includeToday = false, signal } = {}) {
+  if (liveApiEnabled) {
+    const today = todayInSeoul();
+    const [days, comparison] = await Promise.all([
+      requestChange('change/days', undefined, signal),
+      includeToday
+        ? getServerComparison(offsetDay(today, -1), today, signal)
+        : null,
+    ]);
+    const current = comparison?.after;
+    if (current?.steps > 0) {
+      days.unshift({
+        date: current.date,
+        label: current.label,
+        comparable: current.comparable,
+        steps: current.steps,
+        walkMinutes: current.walkMinutes,
+      });
+    }
+    const selectedDate = days.find((day) => day.comparable)?.date ?? null;
+    const monthLabel = days.length
+      ? Number(days[0].date.slice(5, 7)) + '월'
+      : '';
+    return { monthLabel, selectedDate, days };
+  }
   const { monthLabel, selectedDate, today } = compareDays;
   const days = areWalkRecordsCleared() ? [] : compareDays.days;
   return respond({
@@ -110,5 +161,7 @@ export function getCompareDays({ includeToday = false } = {}) {
  * @returns {Promise<import('./types.js').CompareDay[]>} 더 없으면 빈 배열
  */
 export function getOlderCompareDays(beforeDate) {
+  if (liveApiEnabled)
+    return requestChange('change/days', { before: beforeDate });
   return respond(compareDays.olderDays.filter((day) => day.date < beforeDate));
 }

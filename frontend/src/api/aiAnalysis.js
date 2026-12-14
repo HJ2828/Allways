@@ -4,10 +4,16 @@ import {
   analysisPair,
 } from '../mocks/aiAnalysis.js';
 import { respond } from './respond.js';
+import {
+  getServerAnalysisDays,
+  getServerComparison,
+} from './analysisServer.js';
+import { liveApiEnabled } from './transport.js';
 import { areWalkRecordsCleared } from './walk.js';
 
 /** @returns {Promise<import('./types.js').CompareDay[]>} */
-export function getAnalysisDays() {
+export function getAnalysisDays(signal) {
+  if (liveApiEnabled) return getServerAnalysisDays(signal);
   return respond(
     areWalkRecordsCleared()
       ? []
@@ -33,10 +39,10 @@ function activityTotals(record) {
  * 두 날짜를 검증하고 이전 날짜부터 정렬합니다. 없는 지표는 null로 반환합니다.
  * @returns {Promise<import('./types.js').AIAnalysisComparison | null>}
  */
-export function getAIAnalysisComparison(
-  beforeDate = analysisPair.beforeDate,
-  afterDate = analysisPair.afterDate,
-) {
+export function getAIAnalysisComparison(beforeDate, afterDate, signal) {
+  if (liveApiEnabled) return getServerComparison(beforeDate, afterDate, signal);
+  beforeDate ??= analysisPair.beforeDate;
+  afterDate ??= analysisPair.afterDate;
   if (areWalkRecordsCleared()) return respond(null);
   if (
     beforeDate === afterDate ||

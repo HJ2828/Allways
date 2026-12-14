@@ -5,6 +5,11 @@ import tooltipTail from '../assets/jiwonmarch-design/s08/rhythm-tooltip-tail.svg
 const timeRange = (hour) =>
   `${String(hour).padStart(2, '0')}:00–${String(hour + 1).padStart(2, '0')}:00`;
 
+const minutesLabel = (minutes) =>
+  minutes == null
+    ? '—'
+    : minutes.toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '분';
+
 // 홈의 오늘·과거 날짜와 AI 리포트가 함께 쓰는 시간대별 그래프.
 export default function HourlyActivityChart({ slots, variant = 'home' }) {
   const chartRef = useRef(null);
@@ -51,7 +56,7 @@ export default function HourlyActivityChart({ slots, variant = 'home' }) {
               type="button"
               className={styles.hour}
               data-active={item.fromHour === active}
-              aria-label={`${timeRange(item.fromHour)}, ${item.walkMinutes}분, ${item.steps.toLocaleString('ko-KR')}걸음`}
+              aria-label={`${timeRange(item.fromHour)}, ${minutesLabel(item.walkMinutes)}, ${item.steps.toLocaleString('ko-KR')}걸음`}
               aria-describedby={
                 item.fromHour === active ? tooltipId : undefined
               }
@@ -65,7 +70,7 @@ export default function HourlyActivityChart({ slots, variant = 'home' }) {
             >
               <span
                 className={styles.bar}
-                data-empty={item.walkMinutes === 0}
+                data-empty={!item.walkMinutes}
                 style={{ '--bar-ratio': item.walkMinutes / max }}
               />
             </button>
@@ -85,7 +90,7 @@ export default function HourlyActivityChart({ slots, variant = 'home' }) {
             <strong className={styles.range}>{timeRange(slot.fromHour)}</strong>
             <p>
               <span>걷기 시간</span>
-              <strong>{slot.walkMinutes}분</strong>
+              <strong>{minutesLabel(slot.walkMinutes)}</strong>
             </p>
             <p>
               <span>걸음 수</span>

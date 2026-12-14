@@ -39,7 +39,7 @@ export default function RecordedHomeView({ data, noRecord = false }) {
               ? `${dateLabel}의 걸음 기록이에요`
               : empty
                 ? '오늘 기록이 없어요'
-                : today.comparison.message
+                : (data.homeMessage ?? today.comparison.message)
           }
           caption={empty ? '밖으로 나가 함께 걸어볼까요?' : undefined}
         />
@@ -62,7 +62,9 @@ export default function RecordedHomeView({ data, noRecord = false }) {
             <p className={styles.activitySummary}>
               {empty
                 ? '걸음을 기록할 준비가 되었어요.'
-                : `${today.walkMinutes}분 동안 ${formatNumber(today.steps)}걸음 걸었어요.`}
+                : today.walkMinutes == null
+                  ? `${formatNumber(today.steps)}걸음 걸었어요.`
+                  : `${today.walkMinutes}분 동안 ${formatNumber(today.steps)}걸음 걸었어요.`}
             </p>
             <WalkTimeline
               key={today.date}
@@ -76,7 +78,7 @@ export default function RecordedHomeView({ data, noRecord = false }) {
 
       {!isPast && (
         <div className={styles.homeLinks}>
-          {!noRecord && (
+          {!noRecord && !data.visitor && (
             <div className={styles.reportLink}>
               <LinkCard
                 to={ROUTES.SUMMARY}

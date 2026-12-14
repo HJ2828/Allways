@@ -22,7 +22,7 @@ const STATUS = {
 const CONTACT_BAR_MAX_SEC = 0.9;
 const CADENCE_BAR_MAX = 120;
 
-const formatSec = (sec) => `${sec.toFixed(2)}초`;
+const formatSec = (sec) => (sec == null ? '—' : `${sec.toFixed(2)}초`);
 
 // 칸 전체가 눌리는 곳입니다: 어디를 눌러도 이 화면 위에 S-04d 비교할 날 선택 시트가 열립니다.
 // 고른 날짜는 주소에 남깁니다: ?state=S-04c&before=YYYY-MM-DD&after=YYYY-MM-DD (&pick=before|after 는 시트 열림)
@@ -352,13 +352,21 @@ function AmountCard({ data, before, after }) {
         <tbody>
           <tr>
             <th scope="row">걸음 수</th>
-            <td>{data.before.steps.toLocaleString('ko-KR')}</td>
-            <td>{data.after.steps.toLocaleString('ko-KR')}</td>
+            <td>{data.before.steps?.toLocaleString('ko-KR') ?? '—'}</td>
+            <td>{data.after.steps?.toLocaleString('ko-KR') ?? '—'}</td>
           </tr>
           <tr>
             <th scope="row">걸은 시간</th>
-            <td>{data.before.walkMinutes}분</td>
-            <td>{data.after.walkMinutes}분</td>
+            <td>
+              {data.before.walkMinutes == null
+                ? '—'
+                : data.before.walkMinutes + '분'}
+            </td>
+            <td>
+              {data.after.walkMinutes == null
+                ? '—'
+                : data.after.walkMinutes + '분'}
+            </td>
           </tr>
         </tbody>
       </table>

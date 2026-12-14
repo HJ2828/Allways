@@ -53,9 +53,14 @@ export default function RhythmDateComparison({ before, after }) {
   );
   const leftSec = playingSlot?.leftSec;
   const rightSec = playingSlot?.rightSec;
+  const beatIntervalSec = playingSlot?.beatIntervalSec;
 
   useEffect(() => {
-    if (!playingDate || !createRhythmBeats(leftSec, rightSec).length) return;
+    if (
+      !playingDate ||
+      !createRhythmBeats(leftSec, rightSec, beatIntervalSec).length
+    )
+      return;
     let frame;
     let start;
     const offset = elapsedRef.current;
@@ -79,7 +84,7 @@ export default function RhythmDateComparison({ before, after }) {
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', pauseWhenHidden);
     };
-  }, [playingDate, hour, leftSec, rightSec]);
+  }, [playingDate, hour, leftSec, rightSec, beatIntervalSec]);
 
   const selectHour = (next) => {
     if (next === hour) return;
@@ -117,7 +122,11 @@ export default function RhythmDateComparison({ before, after }) {
         <div className={styles.dates}>
           {days.map((day, index) => {
             const slot = day.rhythm?.find((item) => item.fromHour === hour);
-            const beats = createRhythmBeats(slot?.leftSec, slot?.rightSec);
+            const beats = createRhythmBeats(
+              slot?.leftSec,
+              slot?.rightSec,
+              slot?.beatIntervalSec,
+            );
             const selected = selectedDate === day.date;
             const playing = playingDate === day.date;
             const active =
@@ -181,7 +190,11 @@ export default function RhythmDateComparison({ before, after }) {
                 </span>
                 <span className={styles.interval}>
                   박자 간격{' '}
-                  {beats.length ? seconds(slot.leftSec + slot.rightSec) : '—'}
+                  {beats.length
+                    ? seconds(
+                        slot.beatIntervalSec ?? slot.leftSec + slot.rightSec,
+                      )
+                    : '—'}
                 </span>
                 <span className={styles.playButton} aria-hidden="true">
                   <PlaybackIcon playing={playing} />

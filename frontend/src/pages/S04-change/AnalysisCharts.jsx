@@ -4,7 +4,7 @@ import styles from './AnalysisPage.module.css';
 const number = (value) => (value == null ? '—' : value.toLocaleString('ko-KR'));
 const sec = (value) => (value == null ? '—' : `${value.toFixed(2)}초`);
 
-export function ActivityComparison({ before, after }) {
+export function ActivityComparison({ before, after, isMock }) {
   const [selected, setSelected] = useState(16);
   const [hovered, setHovered] = useState(null);
   const [focused, setFocused] = useState(null);
@@ -22,7 +22,7 @@ export function ActivityComparison({ before, after }) {
   const label = `${String(hour).padStart(2, '0')}:00–${String(hour + 1).padStart(2, '0')}:00`;
   return (
     <div className={styles.activity}>
-      <p className={styles.example}>예시 데이터</p>
+      {isMock && <p className={styles.example}>예시 데이터</p>}
       <div
         className={styles.activityPlot}
         role="group"
@@ -49,7 +49,7 @@ export function ActivityComparison({ before, after }) {
               <span className={styles.activityTop}>
                 <i
                   data-empty={!slots[0]?.walkMinutes}
-                  data-missing={!slots[0]}
+                  data-missing={slots[0]?.walkMinutes == null}
                   style={{
                     height: `${((slots[0]?.walkMinutes ?? 0) / maxMinutes) * 100}%`,
                   }}
@@ -59,7 +59,7 @@ export function ActivityComparison({ before, after }) {
               <span className={styles.activityBottom}>
                 <i
                   data-empty={!slots[1]?.walkMinutes}
-                  data-missing={!slots[1]}
+                  data-missing={slots[1]?.walkMinutes == null}
                   style={{
                     height: `${((slots[1]?.walkMinutes ?? 0) / maxMinutes) * 100}%`,
                   }}
@@ -87,7 +87,7 @@ export function ActivityComparison({ before, after }) {
             <span className={styles.legendDay}>{day.name}</span>
             <strong>
               {number(values[i]?.walkMinutes)}
-              {values[i] && '분'}
+              {values[i]?.walkMinutes != null && '분'}
             </strong>
             <strong>
               {number(values[i]?.steps)}

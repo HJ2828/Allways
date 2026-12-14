@@ -9,6 +9,9 @@ import {
   getWalkHistory,
   getEmptyWalkHome,
 } from '../../api/index.js';
+import { getParticipantContext } from '../../api/session.js';
+import { liveApiEnabled } from '../../api/transport.js';
+import { getDailySummary } from '../../api/analysisServer.js';
 import { useScreenState } from '../../hooks/useScreenState.js';
 import AppBar from '../../components/AppBar.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
@@ -29,17 +32,27 @@ function useWalkData() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const options = { signal };
+    const weekRequest = getWeekWalks(options);
+    const visitor = getParticipantContext()?.participantType === 'visitor';
     Promise.all([
-      getTodayWalk(),
-      getWeekWalks(),
+      getTodayWalk(options),
+      weekRequest,
       getDeviceStatus(),
-      getAnalysisProgress(),
-      getEmptyWalkHome(),
-      getWalkHistory(),
+      getAnalysisProgress(options).catch((error) => {
+        if (import.meta.env.DEV && !signal.aborted)
+          console.warn('[S-03] 걸음 진행도', error.code);
+        return null;
+      }),
+      weekRequest.then((week) => getEmptyWalkHome({ week, signal })),
+      weekRequest
+        .then((week) => getWalkHistory({ week, signal }))
+        .catch(() => []),
     ])
-      .then(([today, week, device, analysis, emptyHome, history]) => {
-        if (active)
+      .then(async ([today, week, device, analysis, emptyHome, history]) => {
+        if (!signal.aborted) {
           setResult({
             status: 'ready',
             data: {
@@ -47,19 +60,34 @@ function useWalkData() {
               week,
               device,
               analysis,
+              visitor,
               emptyHome,
               history,
               cleared: areWalkRecordsCleared(),
             },
           });
+        }
+        if (liveApiEnabled && today && !visitor && !signal.aborted) {
+          const summary = await getDailySummary(
+            today.date,
+            'home',
+            signal,
+          ).catch(() => null);
+          if (!signal.aborted && summary?.textLines[0]) {
+            setResult((previous) => ({
+              ...previous,
+              data: { ...previous.data, homeMessage: summary.textLines[0] },
+            }));
+          }
+        }
       })
       .catch((error) => {
         if (import.meta.env.DEV)
           console.warn('[S-03] 걸음 기록을 받지 못했어요', error);
-        if (active) setResult({ status: 'error', data: null });
+        if (!signal.aborted) setResult({ status: 'error', data: null });
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [attempt]);
 
@@ -110,7 +138,10 @@ function WalkPage() {
   const [, setSearchParams] = useSearchParams();
   const [{ status, data }, reload] = useWalkData();
 
-  const failed = status === 'error' || requested === 'error';
+  const failed =
+    status === 'error' ||
+    requested === 'error' ||
+    (requested === 'analyzing' && data && !data.analysis);
   // 모르는 state 값이면 기본 상태로 보여줍니다.
   const { gradient, View, props } =
     data && !data.today && requested !== 'live'
@@ -125,9 +156,7 @@ function WalkPage() {
 
   return (
     <HeroGradient variant={failed ? 'morning-light' : gradient}>
-      <AppBar
-        title={View === LiveWalkView ? '실시간 걸음' : '오늘의 걸음'}
-      />
+      <AppBar title={View === LiveWalkView ? '실시간 걸음' : '오늘의 걸음'} />
       {failed && <ErrorView onRetry={retry} />}
       {!failed && data && (
         <View
