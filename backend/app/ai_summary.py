@@ -38,6 +38,8 @@ FAILURE_LIMIT = 2  # 연달아 이만큼 실패하면 쿨다운
 # 일시적 실패는 저장하지 않는다 (위 설명). 저장하는 이유: number_mismatch · banned_word · format
 TRANSIENT = ("disabled", "timeout", "error")
 # sentences.FORBIDDEN_WORDS에 더해 의료·판단·평가 표현과 연령 명칭(AGENTS F8)을 막습니다.
+# 의료 금지어는 아니지만 쓰지 않기로 한 용어 (이유는 banned_word가 아니라 format)
+BANNED_TERMS = ("보폭",)
 EXTRA_BANNED = (
     "교정", "판단", "평가", "증상", "환자", "병원", "처방", "재활", "예방", "의심", "정상", "비정상",
     "나빠", "나쁜", "좋아졌", "좋아져", "악화", "개선", "노인", "시니어",
@@ -49,14 +51,22 @@ SYSTEM_PROMPT = """당신은 걸음 기록을 알려 주는 도우미입니다. 
 - 줄 수: {lines_rule}
 - 줄은 줄바꿈으로만 나눕니다. 번호·머리표·따옴표·이모지·마크다운을 쓰지 않습니다.
 - 줄마다 {max_chars}자 이하로 씁니다.
-- 입력에 있는 숫자와 날짜(label의 "월 일")만 씁니다. 새 숫자를 만들거나 반올림·환산하지 않습니다. 두 날의 차이는 입력 값을 빼서 써도 됩니다.
+- 입력에 있는 숫자와 날짜(label의 "월 일")만 씁니다. 새 숫자를 만들거나 반올림·환산하지 않습니다.
+- 차이는 diff에 있는 값만 씁니다. 그 밖의 차이·합·평균은 계산하지 않습니다.
 - 값이 null이면 그 값은 말하지 않습니다.
 - 진단·질환·치료·위험·낙상·근력·교정 같은 의료 표현과, 좋다·나쁘다·정상·개선 같은 판단·평가 표현을 쓰지 않습니다.
-- 사실을 담담하게 알려 주고, 마지막 줄은 부담 없는 걷기 제안이나 안내로 맺습니다."""
-LINES_RULE = {
-    "compare": "정확히 2줄. 1줄은 두 날을 비교한 사실, 2줄은 내일 걷기 제안.",
-    "daily": "정확히 2줄. 1줄은 하루 요약, 2줄은 내일 안내.",
-    "home": "정확히 1줄. 홈 화면 말풍선에 들어갈 짧은 한마디.",
+- 사실을 담담하게 알려 주고, 마지막 줄은 부담 없는 걷기 제안이나 안내로 맺습니다.
+- 마지막 줄(내일 제안·안내)에는 숫자를 쓰지 않습니다. 목표 걸음 수나 목표 시간을 제시하지 않습니다.
+- 용어는 아래 말만 쓰고 다른 말로 바꾸지 않습니다.
+  · 디딘 시간: 발이 바닥에 닿아 있는 시간(초). stance_left_sec은 왼발, stance_right_sec은 오른발입니다.
+  · 박자 간격: 왼발과 오른발이 번갈아 닿는 간격(초). beat_interval_sec입니다. "보폭"이라는 말은 쓰지 않습니다.
+  · 먼저 닿는 곳: 뒤꿈치가 먼저 닿은 비율(%). heel_strike_pct입니다.
+- 비율끼리의 차이는 "%p"로 씁니다 (예: 6%p 높았어요). diff.heel_strike_pct가 이 차이입니다.
+- 각 줄은 마침표(.)로 끝냅니다."""
+LINES_RULE = {  # 줄 수·숫자 위치는 검사 코드가 다시 확인합니다
+    "compare": "정확히 2줄. 1줄은 두 날을 비교한 사실 문장으로, 수치는 모두 이 줄에 씁니다. 2줄은 숫자 없는 내일 걷기 제안 한 문장만 씁니다.",
+    "daily": "정확히 2줄. 1줄은 하루 요약 문장으로, 수치는 모두 이 줄에 씁니다. 2줄은 숫자 없는 내일 안내 한 문장만 씁니다.",
+    "home": "정확히 1줄. 한 줄 안에 수치 문장 1개와 숫자 없는 짧은 안내 1개를 마침표로 나누어 씁니다 (홈 화면 말풍선).",
 }
 
 
@@ -93,10 +103,23 @@ def input_sha256(facts: dict) -> str:
 
 
 # ---------------------------------------------------------------- OpenAI 호출 (facts 말고는 받지 않음)
+def http_timeout(total_sec: float):
+    """단계별 상한의 합이 total_sec을 넘지 않게 나눕니다 (SDK에 숫자 하나를 주면 단계마다 그 값이 적용돼 합이 넘을 수 있음).
+    풀 대기 → 연결 → 요청 쓰기 → 응답 읽기 순서로 진행되고, 비스트리밍 응답은 생성이 끝나야 오므로 읽기 상한이 곧 생성 대기 시간입니다."""
+    from openai import Timeout
+    # 5초 기준 pool 0.1 · connect 0.6 · write 0.3 · read 4.0 (다른 total은 같은 비율)
+    return Timeout(pool=total_sec * 0.02, connect=total_sec * 0.12, write=total_sec * 0.06, read=total_sec * 0.8)
+
+
+def build_client(api_key: str, timeout_sec: float, base_url: str | None = None):
+    from openai import OpenAI  # 키가 없으면 불러오지 않음
+    # 재시도 0: 실패하면 바로 규칙 문장. 시간 초과는 HTTP 요청 자체를 끊어 OpenAI 쪽에서 계속 돌지 않게 함
+    return OpenAI(api_key=api_key, base_url=base_url, timeout=http_timeout(timeout_sec), max_retries=0)
+
+
 @lru_cache(maxsize=2)
 def _client(api_key: str, timeout: float):
-    from openai import OpenAI  # 키가 없으면 불러오지 않음
-    return OpenAI(api_key=api_key, timeout=timeout, max_retries=0)
+    return build_client(api_key, timeout)
 
 
 def ask_llm(kind: str, facts: dict) -> tuple[str, dict]:
@@ -194,14 +217,36 @@ def allowed_numbers(facts: dict) -> set[Decimal]:
     return allowed
 
 
+PERCENT = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*%(?!p)")  # "%p"가 아닌 "%"
+
+
+def ensure_period(line: str) -> str:
+    """마침표는 검사로 걸러 내지 않고 저장 전에 코드가 붙입니다."""
+    return line if line.endswith((".", "!", "?")) else line + "."
+
+
+def suggestion_part(kind: str, lines: list[str]) -> str:
+    """내일 제안·안내 부분: 두 줄짜리는 마지막 줄, 홈 한 줄은 마지막 문장."""
+    if kind != "home":
+        return lines[-1]
+    return lines[0].rstrip(".").rsplit(". ", 1)[-1] if ". " in lines[0] else ""
+
+
+def heel_values(facts: dict) -> set[Decimal]:
+    days = facts.get("days") or [facts["day"]]
+    return {Decimal(str(d["heel_strike_pct"])) for d in days if d.get("heel_strike_pct") is not None}
+
+
 def validate(kind: str, text: str, facts: dict) -> tuple[list[str] | None, str | None]:
-    """(줄 목록, None) 또는 (None, 대체 이유). 줄 수·길이 위반은 'format'."""
-    lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
+    """(줄 목록, None) 또는 (None, 대체 이유). 형식·용어·숫자 위반은 'format', 의료·판단 표현은 'banned_word'."""
+    lines = [ensure_period(line.strip()) for line in text.strip().splitlines() if line.strip()]
     if len(lines) != LINES[kind] or any(len(line) > ai_rules()["max_chars"] for line in lines):
         return None, "format"
     joined = " ".join(lines)
     if not sentences.is_allowed(joined) or any(word in joined for word in EXTRA_BANNED):
         return None, "banned_word"
+    if any(term in joined for term in BANNED_TERMS):
+        return None, "format"
     if {(int(m), int(d)) for m, d in DATE_TEXT.findall(joined)} - allowed_dates(facts):
         return None, "number_mismatch"
     allowed = allowed_numbers(facts)
@@ -209,6 +254,12 @@ def validate(kind: str, text: str, facts: dict) -> tuple[list[str] | None, str |
         number = _decimal(token)
         if number is None or number not in allowed:
             return None, "number_mismatch"
+    if NUMBER.search(suggestion_part(kind, lines)):  # 목표 걸음 수·시간 같은 숫자를 제안에 쓰지 못하게
+        return None, "format"
+    heel = heel_values(facts)
+    for token in PERCENT.findall(joined):  # "%"는 뒤꿈치 착지 비율에만 씀. 차이는 "%p"
+        if _decimal(token) not in heel:
+            return None, "format"
     return lines, None
 
 
@@ -274,7 +325,7 @@ def summaries_for(conn, participant_id: int, requests: list[Request]) -> list[Ai
         try:
             text, tokens = future.result(timeout=max(0.0, deadline - time.monotonic()))
         except FutureTimeout:
-            future.cancel()
+            future.cancel()  # 아직 시작 전이면 취소됨. 실행 중이면 위 HTTP 시간 제한이 요청을 끊고, 늦은 결과는 버립니다
             reason = "timeout"
         except Exception as error:  # noqa: BLE001  (OpenAI의 시간 초과도 여기로 옴. 메시지는 로그에 남기지 않음)
             reason = "timeout" if "Timeout" in type(error).__name__ else "error"

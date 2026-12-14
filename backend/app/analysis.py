@@ -299,7 +299,9 @@ def analysis_daily(
     facts = None
     if (row.get("steps_left") or 0) >= minimum and (row.get("steps_right") or 0) >= minimum:
         facts = {"day": day_facts(day, row)}
-        if day == today:  # 평소와 비교 문장은 "오늘은 …" 꼴이라 오늘 날짜일 때만 넣습니다
+        if kind == "home":  # 홈 말풍선 입력은 날짜·걸음 수·걸은 분만 (디딘 시간·박자 간격·비율 제외)
+            facts["day"] = {key: facts["day"][key] for key in ("label", "steps", "walk_minutes")}
+        elif day == today:  # 평소와 비교 문장은 "오늘은 …" 꼴이라 오늘 날짜일 때만 넣습니다
             walk = today_walk(participant, conn, response, day)
             if walk and walk.comparison.message != sentences.COMPARISON_COLLECTING:
                 facts["usual_comparison"] = walk.comparison.message

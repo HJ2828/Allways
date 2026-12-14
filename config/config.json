@@ -27,12 +27,12 @@
     "min_days": 3
   },
   "ai": {
-    "prompt_version": "2026-12-14.1",
+    "prompt_version": "2026-12-14.3",
     "timeout_sec": 5,
     "max_chars": 120,
     "cooldown_sec": 300,
-    "max_completion_tokens": 600,
-    "reasoning_effort": null
+    "max_completion_tokens": 300,
+    "reasoning_effort": "none"
   },
   "change": {
     "thresholds": {
