@@ -1,0 +1,36 @@
+{
+  "target_fs_hz": 100.0,
+  "window_seconds": 2.0,
+  "stride_seconds": 2.0,
+  "window_samples": 200,
+  "feature_order": [
+    "p_norm1",
+    "p_norm2",
+    "p_norm3",
+    "acc_x",
+    "acc_y",
+    "acc_z",
+    "gyro_x",
+    "gyro_y",
+    "gyro_z"
+  ],
+  "normalized_features": [
+    "p_norm1",
+    "p_norm2",
+    "p_norm3",
+    "acc_x",
+    "acc_y",
+    "acc_z",
+    "gyro_x",
+    "gyro_y",
+    "gyro_z"
+  ],
+  "zscore_fit_split": "train",
+  "zscore_group": "dataset",
+  "missing_values": "z-score set to 0; availability is stored outside the input tensor",
+  "feature_mask": "uint16 metadata bit i indicates observed data for FEATURE_NAMES[i]",
+  "quality_metadata": [
+    "acc_sat_fraction",
+    "gyro_sat_fraction"
+  ]
+}

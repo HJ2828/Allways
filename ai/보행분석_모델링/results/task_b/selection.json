@@ -1,0 +1,31 @@
+{
+  "task": "B",
+  "chosen": "tcn_seq",
+  "adopted_model": true,
+  "best_model": "tcn_seq",
+  "best_model_hp": {
+    "depth": 6,
+    "dropout": 0.1,
+    "filters": 64,
+    "kernel": 5
+  },
+  "best_model_epochs": 11,
+  "val_primary": {
+    "rule_v31": 0.6162827008106116,
+    "tcn_seq": 0.9375723093854055,
+    "cnn_seq": 0.9243253699584099,
+    "bilstm_seq": 0.9151691603594105
+  },
+  "diff_vs_rule_ci": [
+    0.08458362865822588,
+    0.5600216921511473
+  ],
+  "thresholds": {
+    "on": 0.55,
+    "off": 0.45,
+    "min_stance": 0.1,
+    "min_swing": 0.1
+  },
+  "quick": false,
+  "created_at": "2026-12-07T17:17:20"
+}

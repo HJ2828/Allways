@@ -1,0 +1,41 @@
+{
+  "task": "A",
+  "model": "rf",
+  "imbalance": "none",
+  "hp": {
+    "max_depth": null,
+    "min_samples_leaf": 1,
+    "n_estimators": 400
+  },
+  "epochs": 0,
+  "classes": [
+    "flat_walk",
+    "stairs_up",
+    "stairs_down",
+    "standing",
+    "sitting"
+  ],
+  "val_pr_auc": 0.9225704059666884,
+  "val_ci": [
+    0.8754107069344833,
+    0.9527144877475623
+  ],
+  "top_by_score": "rf__none",
+  "tied_candidates": [
+    "rf__none"
+  ],
+  "note": "",
+  "quick": false,
+  "datasets": [
+    "hugadb",
+    "insole_gaitrite"
+  ],
+  "label_policy": {
+    "merge": {
+      "slow_walk": "flat_walk"
+    },
+    "other": "drop",
+    "gaitpdb": false
+  },
+  "created_at": "2026-12-08T10:36:08"
+}

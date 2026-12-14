@@ -18,3 +18,12 @@ docs/00_source/*
 *.log
 dist-ssr/
 *.local
+
+# AI 모델링: 원천 데이터와 전처리 산출물은 올리지 않음 (용량·라이선스). 시연에 필요한 정규화 통계만 예외
+ai/원천데이터/
+ai/전처리_산출물_전체/*
+!ai/전처리_산출물_전체/windows/
+ai/전처리_산출물_전체/windows/*
+!ai/전처리_산출물_전체/windows/normalization_stats.parquet
+!ai/전처리_산출물_전체/windows/window_config.json
+ai/보행분석_모델링/ours_results/
