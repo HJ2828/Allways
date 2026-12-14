@@ -10,7 +10,7 @@ import Button from './Button.jsx';
 import HeroGradient from './HeroGradient.jsx';
 import styles from './SessionGate.module.css';
 
-export default function SessionGate({ children }) {
+export default function SessionGate({ children, onVisitorStart }) {
   const participant = useSyncExternalStore(
     subscribeParticipant,
     getParticipantContext,
@@ -68,6 +68,14 @@ export default function SessionGate({ children }) {
               {busy ? '로그인 중' : '로그인'}
             </Button>
           </form>
+          <Button
+            className={styles.visitorEntry}
+            variant="ghost"
+            disabled={busy}
+            onClick={onVisitorStart}
+          >
+            체험 시작
+          </Button>
         </main>
       </HeroGradient>
     </div>

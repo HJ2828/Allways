@@ -33,3 +33,32 @@
   margin: 0;
   color: var(--color-text-brand);
 }
+
+.visitorEntry {
+  margin-block-start: var(--spacing-md);
+}
+
+.consentList {
+  display: grid;
+  gap: var(--spacing-md);
+  margin: 0;
+  padding-inline-start: var(--spacing-xl);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.visitorError {
+  color: var(--color-text-brand);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+}
+
+.displayId {
+  margin: 0;
+  font-size: var(--font-title-size);
+  font-weight: var(--font-body-strong-weight);
+  line-height: var(--font-title-line);
+  text-align: center;
+}

@@ -1,3 +1,4 @@
+import { visitorContext } from '../mocks/visitor.js';
 import {
   ApiError,
   apiRequest,
@@ -8,6 +9,7 @@ import {
 const env = import.meta.env ?? {};
 let current = null;
 let pendingVisitor = null;
+let visitorRegistration = null;
 let refreshing = null;
 let context = null;
 const listeners = new Set();
@@ -82,7 +84,7 @@ function toContext(body) {
   };
 }
 
-async function register(session, body) {
+async function register(session, body, expectedType) {
   const participant = toContext(
     await apiRequest('participants', {
       token: session.accessToken,
@@ -95,6 +97,9 @@ async function register(session, body) {
       token: session.accessToken,
     }),
   );
+  if (expectedType && verified.participantType !== expectedType) {
+    throw new ApiError('invalid_participant', '참가자 정보를 읽을 수 없어요.');
+  }
   current = session;
   setContext(verified);
   return verified;
@@ -116,28 +121,53 @@ export async function signInTester(email, password) {
   return register(session, { registration_id: crypto.randomUUID() });
 }
 
-export async function signInVisitor({ consentAccepted, consentVersion }) {
-  if (!liveApiEnabled || consentAccepted !== true || !consentVersion?.trim()) {
-    throw new ApiError(
-      'consent_required',
-      '현재 동의 문서를 확인하고 동의해 주세요.',
-    );
-  }
-  // 연결 오류는 같은 세션과 등록 번호로 재시도합니다.
-  pendingVisitor ??= toSession(await authRequest('signup', {}));
-  pendingVisitor.registrationId ??= crypto.randomUUID();
+async function registerVisitor(attempt) {
   try {
-    const participant = await register(pendingVisitor, {
-      registration_id: pendingVisitor.registrationId,
-      consent_accepted: true,
-      consent_version: consentVersion,
-    });
+    attempt.session ??= toSession(await authRequest('signup', {}));
+    const participant = await register(
+      attempt.session,
+      {
+        registration_id: attempt.registrationId,
+        consent_accepted: true,
+        consent_version: attempt.consentVersion,
+      },
+      'visitor',
+    );
     pendingVisitor = null;
     return participant;
   } catch (error) {
     if ([401, 403, 409].includes(error.status)) pendingVisitor = null;
     throw error;
   }
+}
+
+export async function signInVisitor({ consentAccepted, consentVersion }) {
+  if (consentAccepted !== true || (liveApiEnabled && !consentVersion?.trim())) {
+    throw new ApiError(
+      'consent_required',
+      '현재 동의 문서를 확인하고 동의해 주세요.',
+    );
+  }
+  if (context?.participantType === 'visitor') return context;
+  if (context)
+    throw new ApiError('participant_session_active', '이미 로그인했어요.');
+  if (!liveApiEnabled) {
+    setContext(visitorContext);
+    return visitorContext;
+  }
+  if (visitorRegistration) return visitorRegistration;
+  if (pendingVisitor?.consentVersion !== consentVersion) {
+    pendingVisitor = {
+      consentVersion,
+      registrationId: crypto.randomUUID(),
+      session: null,
+    };
+  }
+  // 등록 요청 또는 문맥 확인에 실패해도 같은 세션과 등록 ID로 다시 요청합니다.
+  visitorRegistration = registerVisitor(pendingVisitor).finally(() => {
+    visitorRegistration = null;
+  });
+  return visitorRegistration;
 }
 
 function authenticationRequired() {

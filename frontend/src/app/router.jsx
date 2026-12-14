@@ -22,6 +22,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <Navigate to={ROUTES.WALK} replace /> },
       { path: ROUTES.WALK, element: <WalkPage /> },
+      { path: ROUTES.VISITOR, element: <Navigate to={ROUTES.WALK} replace /> },
       { path: ROUTES.SUMMARY, element: <SummaryPage /> },
       { path: ROUTES.MY_WALK, element: <MyWalkPage /> },
       { path: ROUTES.CALIBRATION, element: <CalibrationPage /> },
