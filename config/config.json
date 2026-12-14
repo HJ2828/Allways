@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-09.1",
+  "version": "2026-12-13.1",
   "sensor": {
     "sample_rate_hz": 50,
     "r_divider": [3300, 4700, 2200]
@@ -12,7 +12,7 @@
     "reconnect_timeout_sec": 20
   },
   "sync": {
-    "interval_sec": 60,
+    "interval_sec": 20,
     "max_steps_per_batch": 1000,
     "max_events_per_batch": 200
   },
@@ -20,11 +20,19 @@
     "required_steps_per_side": 20
   },
   "my_walk": {
-    "steps_per_side": 20
+    "steps_per_side": 40
   },
   "comparison": {
     "band_percent": 20,
     "min_days": 3
+  },
+  "ai": {
+    "prompt_version": "2026-12-14.1",
+    "timeout_sec": 5,
+    "max_chars": 120,
+    "cooldown_sec": 300,
+    "max_completion_tokens": 600,
+    "reasoning_effort": null
   },
   "change": {
     "thresholds": {

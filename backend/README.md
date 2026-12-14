@@ -56,3 +56,19 @@ TEST_DATABASE_URL=postgresql://postgres:localtest@localhost:55432/postgres .venv
 - FastAPI는 **Postgres 접속 문자열(`DATABASE_URL`)** 로 Supabase에 접속합니다. service_role 키·REST 방식은 쓰지 않습니다.
 - 이 접속은 RLS를 건너뛰므로 서버(`backend/.env`)에만 둡니다. 브라우저 키(anon) 차단은 그대로입니다.
 - 이유: 같은 코드를 로컬 Postgres로 점검할 수 있습니다.
+
+## 6. 2026-12-14 승인 반영 (로컬 테스트 전체 통과, 2026-12-14 기준 163건)
+
+| 항목 | 바뀐 곳 | 원격 DB |
+| --- | --- | --- |
+| 임시 평소(기록 3일 미만): 좌우 차이·리듬만 임계값으로 판정, 나머지 지표는 자동 안내 없음 | `app/change_decision.py`, `app/change_notices.py` (응답에 `baseline_mode`) | 변경 없음 |
+| 뒤꿈치 착지 SD = 이항 표준오차 √(p(1−p)/n), n = 비교하는 착지 수 | `app/change_decision.py` | 변경 없음 |
+| 가명 ID: 시연자 P01, 체험자 V+MMDD+번호(저장 V121401, 화면 `display_id` V1214-01) | `app/participant_lifecycle.py`, `app/participant_access.py` | 변경 없음 |
+| 내 기록 지우기: `POST .../records/deletion-challenge` → `DELETE .../records` (시연자는 5분 내 재로그인, 체험자는 승인 시연자의 `X-Operator-Authorization` 대면 확인) | `app/record_deletion.py`, `app/auth.py` | **v5.4 함수 1개 필요** (`supabase/schema/insole_v53_to_v54_record_deletion.sql`). 원격 적용은 별도 승인. 적용 전에는 503 |
+| AI 분석 저장: 요약 `ai_summaries`, 하루 분석 `ai_analysis_runs`, 지표 `ai_analysis_metrics` (FR-AD-402·403·504~506). 런타임 역할은 읽기·쓰기만, 체험자 기록 거부, 참여자 삭제 시 함께 삭제 | `supabase/schema/insole_v54_to_v55_ai.sql`, 되돌리기 `rollback_insole_v55_ai.sql`(세 테이블이 모두 비어 있을 때만), 테스트 `tests/test_ai_schema_v55.py` | **v5.5 테이블 3개 필요**. 원격 적용은 하지 않았고 별도 승인 후 마이그레이션 소유자가 실행. 로컬 PostgreSQL에서만 검증 |
+| S-04 AI분석: 날짜 목록 `GET .../analysis/days`, 두 날 비교 `GET .../analysis/compare?date_a=&date_b=` (합계·시간별·리듬·헤드라인. 요약·AI 분석은 null, 체험자 403) | `app/analysis.py`, `app/sentences.py` | 변경 없음 |
+| AI 요약: OpenAI에는 집계값만 보내고 숫자·날짜·금지어·줄 수를 검증해 어기면 규칙 문장으로 대체. 숫자 카드(`analysis/compare`)와 요약(`analysis/compare/summary`, `analysis/daily?kind=daily\|home`)은 따로 부름. 연달아 2번 실패하면 `ai.cooldown_sec` 동안 AI를 쉼. `.env`의 `OPENAI_API_KEY`·`OPENAI_MODEL`이 비면 규칙 문장(disabled) | `app/ai_summary.py`, `app/analysis.py`, `app/sentences.py`, `config/config.json`의 `ai` | 변경 없음 |
+| KPI는 공개 API 없이 읽기 전용 SQL | `supabase/queries/kpi_readonly_v5_2.sql` | 변경 없음 |
+| 모사(simulated)는 공개 API로 만들 수 없음 (QA 고정 데이터 읽기만 허용) | 기존 동작 유지 | 변경 없음 |
+
+`.env`에 `DELETION_CHALLENGE_SECRET`(32바이트 이상)을 추가해야 삭제가 동작합니다.
