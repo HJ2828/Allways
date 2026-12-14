@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { getAIAnalysisComparison, getAnalysisDays } from '../../api/index.js';
+import { getComparisonSummary } from '../../api/analysisServer.js';
+import { liveApiEnabled } from '../../api/transport.js';
 import AppBar from '../../components/AppBar.jsx';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
@@ -18,37 +20,59 @@ import RhythmDateComparison from './RhythmDateComparison.jsx';
 import EmptyView from './EmptyView.jsx';
 import styles from './AnalysisPage.module.css';
 
-export function AnalysisContent({ data, onOpen }) {
-  const { before, after, difference } = data;
+function DateHeader({ dates = [], onOpen }) {
+  return (
+    <section className={styles.dateHeader} aria-label="비교 날짜">
+      <div>
+        <p>비교할 날짜를 선택해주세요.</p>
+        <Button
+          variant="ghost"
+          size="medium"
+          className={styles.dateButton}
+          onClick={onOpen}
+        >
+          <img src={calendar} alt="" />
+          날짜 선택하기
+        </Button>
+      </div>
+      {dates.length > 0 && (
+        <div className={styles.selectedDates}>
+          {dates.map((day, index) => (
+            <strong key={day.date} data-series={index}>
+              {day.label}
+            </strong>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function AnalysisContent({ data, onOpen, summary }) {
+  const { before, after, difference, headlines, aiAnalysis } = data;
+  const textLines = liveApiEnabled
+    ? summary === undefined
+      ? []
+      : (summary?.textLines ?? [headlines.amount, headlines.strike])
+    : [
+        before.name + '보다 ' + after.name + '이 ~~',
+        '내일은 평소 걷는 길로 천천히 걸어 보세요.',
+      ];
   return (
     <main className={styles.content}>
-      <section className={styles.dateHeader} aria-label="비교 날짜">
-        <div>
-          <p>비교할 날짜를 선택해주세요.</p>
-          <Button
-            variant="ghost"
-            size="medium"
-            className={styles.dateButton}
-            onClick={onOpen}
-          >
-            <img src={calendar} alt="" />
-            날짜 선택하기
-          </Button>
-        </div>
-        <div className={styles.selectedDates}>
-          <strong data-series="0">{before.label}</strong>
-          <strong data-series="1">{after.label}</strong>
-        </div>
-      </section>
+      <DateHeader dates={[before, after]} onOpen={onOpen} />
       <div className={styles.bubbleWrap}>
         <Card className={styles.bubble}>
           <h2>AI분석 결과에요</h2>
-          <ul>
-            <li>
-              {before.name}보다 {after.name}이 ~~
-            </li>
-            <li>내일은 평소 걷는 길로 천천히 걸어 보세요.</li>
-          </ul>
+          {textLines.length > 0 ? (
+            <ul aria-live="polite">
+              {textLines.map((line, index) => (
+                <li key={index}>{line}</li>
+              ))}
+            </ul>
+          ) : (
+            <p role="status">오늘의 걸음을 정리하고 있어요.</p>
+          )}
         </Card>
         <img className={styles.tail} src={tail} alt="" />
       </div>
@@ -61,8 +85,8 @@ export function AnalysisContent({ data, onOpen }) {
       </section>
       <Card className={styles.card}>
         <h3>
-          {before.name}보다 {after.name}이
-          {difference && (
+          {headlines?.amount ?? before.name + '보다 ' + after.name + '이'}
+          {!headlines && difference && (
             <>
               <br />
               <strong>
@@ -83,16 +107,30 @@ export function AnalysisContent({ data, onOpen }) {
             </div>
           ))}
         </div>
-        <ActivityComparison before={before} after={after} />
+        <ActivityComparison
+          before={before}
+          after={after}
+          isMock={!liveApiEnabled}
+        />
+        {aiAnalysis && (
+          <p>
+            AI 분석: 모델 {aiAnalysis.modelSteps}걸음 / 규칙{' '}
+            {aiAnalysis.ruleSteps}걸음
+          </p>
+        )}
       </Card>
       <Card className={styles.card}>
         <h3>
-          {before.name}보다 {after.name}에는
-          <br />
-          {before.heelPercent != null && after.heelPercent != null ? (
-            <b>뒤꿈치부터 딛는 걸음이 늘었어요.</b>
-          ) : (
-            '—'
+          {headlines?.strike ?? (
+            <>
+              {before.name}보다 {after.name}에는
+              <br />
+              {before.heelPercent != null && after.heelPercent != null ? (
+                <b>뒤꿈치부터 딛는 걸음이 늘었어요.</b>
+              ) : (
+                '—'
+              )}
+            </>
           )}
         </h3>
         {[before, after].map((day, i) => (
@@ -117,7 +155,9 @@ export function AnalysisContent({ data, onOpen }) {
                 <p>
                   뒤꿈치 {day.heelPercent == null ? '—' : `${day.heelPercent}%`}{' '}
                   · 그 외{' '}
-                  {day.heelPercent == null ? '—' : `${100 - day.heelPercent}%`}
+                  {day.heelPercent == null
+                    ? '—'
+                    : `${Number((100 - day.heelPercent).toFixed(1))}%`}
                 </p>
               </div>
             </div>
@@ -126,8 +166,12 @@ export function AnalysisContent({ data, onOpen }) {
       </Card>
       <Card className={styles.card}>
         <h3>
-          {before.name}보다 {after.name}이{' '}
-          {difference ? <b>왼발로 디디는 시간이 더 길어졌어요.</b> : '—'}
+          {headlines?.rhythm ?? (
+            <>
+              {before.name}보다 {after.name}이{' '}
+              {difference ? <b>왼발로 디디는 시간이 더 길어졌어요.</b> : '—'}
+            </>
+          )}
         </h3>
         <RhythmDateComparison
           key={`${before.date}/${after.date}`}
@@ -150,26 +194,41 @@ export default function AnalysisPage() {
   const [params, setParams] = useSearchParams();
   const before = params.get('before') ?? undefined,
     after = params.get('after') ?? undefined;
-  const key = `${before ?? ''}/${after ?? ''}`;
-  const [result, setResult] = useState(null);
   const [retry, setRetry] = useState(0);
+  const key = `${before ?? ''}/${after ?? ''}/${retry}`;
+  const [result, setResult] = useState(null);
+  const [summary, setSummary] = useState(null);
   const sheetOpen =
     params.get('sheet') === 'compare' ||
     params.get('state') === 'S-04d' ||
     params.get('state') === 'date-picker';
   useEffect(() => {
-    let active = true;
-    Promise.all([getAIAnalysisComparison(before, after), getAnalysisDays()])
-      .then(([data, days]) => {
-        if (active) setResult({ key, data, days });
-      })
-      .catch(() => {
-        if (active) setResult({ key, error: true });
-      });
-    return () => {
-      active = false;
-    };
-  }, [before, after, key, retry]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      const days = await getAnalysisDays(signal);
+      const selected =
+        before &&
+        after &&
+        before !== after &&
+        [before, after].every((date) => days.some((day) => day.date === date));
+      const data =
+        !liveApiEnabled || selected
+          ? await getAIAnalysisComparison(before, after, signal)
+          : null;
+      if (!signal.aborted) setResult({ key, data, days });
+      if (liveApiEnabled && data?.comparable && !signal.aborted) {
+        const value = await getComparisonSummary(before, after, signal).catch(
+          () => null,
+        );
+        if (!signal.aborted) setSummary({ key, value });
+      }
+    }
+    load().catch(() => {
+      if (!signal.aborted) setResult({ key, error: true });
+    });
+    return () => controller.abort();
+  }, [before, after, key]);
   const closeSheet = useCallback(
     () =>
       setParams(
@@ -206,18 +265,37 @@ export default function AnalysisPage() {
               다시 시도
             </Button>
           </main>
-        ) : result.data ? (
-          <AnalysisContent data={result.data} onOpen={openSheet} />
+        ) : result.data && result.data.comparable !== false ? (
+          <AnalysisContent
+            data={result.data}
+            onOpen={openSheet}
+            summary={summary?.key === key ? summary.value : undefined}
+          />
         ) : (
           <main className={styles.content}>
-            <EmptyView data={{ requiredSteps: 40 }} />
+            {result.days.length >= 2 && (
+              <DateHeader
+                dates={
+                  result.data ? [result.data.before, result.data.after] : []
+                }
+                onOpen={openSheet}
+              />
+            )}
+            {(result.days.length < 2 || result.data?.comparable === false) && (
+              <EmptyView
+                data={liveApiEnabled ? null : { requiredSteps: 40 }}
+                insufficient={result.data?.comparable === false}
+              />
+            )}
           </main>
         )}
       </HeroGradient>
-      {ready && result.data && sheetOpen && (
+      {ready && result.days?.length >= 2 && sheetOpen && (
         <AnalysisDateDialog
           days={result.days}
-          dates={[result.data.before.date, result.data.after.date]}
+          dates={
+            result.data ? [result.data.before.date, result.data.after.date] : []
+          }
           onClose={closeSheet}
           onConfirm={(dates) =>
             setParams({ before: dates[0], after: dates[1] }, { replace: true })

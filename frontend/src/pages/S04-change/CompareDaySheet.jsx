@@ -18,28 +18,43 @@ function CompareDaySheet({
   const [list, setList] = useState(null);
   const [selected, setSelected] = useState(null);
   const [hasOlder, setHasOlder] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    let ignore = false;
-    getCompareDays({ includeToday }).then((data) => {
-      if (ignore) return;
-      setList(data);
-      setSelected(selectedDate ?? data.selectedDate);
-    });
-    return () => {
-      ignore = true;
-    };
+    const controller = new AbortController();
+    const { signal } = controller;
+    getCompareDays({ includeToday, signal })
+      .then((data) => {
+        if (signal.aborted) return;
+        setList(data);
+        setSelected(selectedDate ?? data.selectedDate);
+      })
+      .catch((failure) => {
+        if (!signal.aborted) setError(failure.message);
+      });
+    return () => controller.abort();
   }, [includeToday, selectedDate]);
 
   const loadOlder = async () => {
-    const oldest = list.days[list.days.length - 1].date;
-    const older = await getOlderCompareDays(oldest);
-    if (older.length === 0) setHasOlder(false);
-    setList({ ...list, days: [...list.days, ...older] });
+    const oldest = list.days.at(-1)?.date;
+    if (!oldest || loadingOlder) return;
+    setLoadingOlder(true);
+    setError(null);
+    try {
+      const older = await getOlderCompareDays(oldest);
+      if (older.length === 0) setHasOlder(false);
+      setList({ ...list, days: [...list.days, ...older] });
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setLoadingOlder(false);
+    }
   };
 
   return (
     <BottomSheet open onClose={onClose} title="어느 날과 비교할까요?">
+      {error && <p role="alert">{error}</p>}
       {list && (
         <>
           <p className={styles.sheetMonth}>{list.monthLabel}</p>
@@ -65,7 +80,7 @@ function CompareDaySheet({
                     <span className={styles.dayLabel}>{day.label}</span>
                     <span className={styles.daySummary}>
                       {day.comparable
-                        ? `${day.steps.toLocaleString('ko-KR')}걸음 · ${day.walkMinutes}분`
+                        ? `${day.steps?.toLocaleString('ko-KR') ?? '—'}걸음${day.walkMinutes == null ? '' : ' · ' + day.walkMinutes + '분'}`
                         : '걸음이 모자라 비교할 수 없어요'}
                     </span>
                   </span>
@@ -76,12 +91,29 @@ function CompareDaySheet({
               );
             })}
           </div>
-          {hasOlder && (
-            <Button variant="ghost" size="medium" onClick={loadOlder}>
+          {hasOlder && list.days.length > 0 && (
+            <Button
+              variant="ghost"
+              size="medium"
+              onClick={loadOlder}
+              disabled={loadingOlder}
+            >
               이전 날 더 보기
             </Button>
           )}
-          <Button onClick={() => onConfirm(selected)}>이 날과 비교하기</Button>
+          <Button
+            onClick={() => onConfirm(selected)}
+            disabled={
+              !list.days.some(
+                (day) =>
+                  selected === day.date &&
+                  day.comparable &&
+                  isAvailable(day.date),
+              )
+            }
+          >
+            이 날과 비교하기
+          </Button>
         </>
       )}
     </BottomSheet>
