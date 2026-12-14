@@ -7,7 +7,7 @@ import {
 } from '../mocks/walk.js';
 import { respond } from './respond.js';
 import { liveApiEnabled } from './transport.js';
-import { participantRequest } from './session.js';
+import { getParticipantContext, participantRequest } from './session.js';
 import { getServerWalk, getServerWeek, todayInSeoul } from './walkServer.js';
 
 const CLEARED_KEY = 'allways.demo.walk-records-cleared';
@@ -30,9 +30,16 @@ export function areWalkRecordsCleared() {
  * 오늘의 걸음 기록
  * @returns {Promise<import('./types.js').WalkRecord | null>}
  */
-export function getTodayWalk({ date, signal } = {}) {
-  if (liveApiEnabled) return getServerWalk(date, signal);
-  return respond(areWalkRecordsCleared() ? null : todayWalk);
+export async function getTodayWalk({ date, signal } = {}) {
+  const visitor = getParticipantContext()?.participantType === 'visitor';
+  const record = liveApiEnabled
+    ? await getServerWalk(date, signal)
+    : await respond(areWalkRecordsCleared() ? null : todayWalk);
+  if (!visitor || !record) return record;
+  return {
+    ...record,
+    comparison: { message: '오늘의 걸음 기록이에요', baselineDate: null },
+  };
 }
 
 /**
@@ -82,9 +89,10 @@ export async function getEmptyWalkHome({ week, signal } = {}) {
 
 /**
  * 보행 지표 분석 준비 진행도 (양발 유효 걸음 수)
- * @returns {Promise<import('./types.js').AnalysisProgress>}
+ * @returns {Promise<import('./types.js').AnalysisProgress | null>}
  */
 export async function getAnalysisProgress({ signal } = {}) {
+  if (getParticipantContext()?.participantType === 'visitor') return null;
   if (liveApiEnabled) {
     const data = await participantRequest('analysis-progress', { signal });
     return {
