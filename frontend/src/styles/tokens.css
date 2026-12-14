@@ -7,6 +7,14 @@
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap");
 
 :root {
+  /* S-03/S-08 · 1시간 단위 활동 그래프 */
+  --walk-hourly-chart-height: 51px;
+  --walk-hourly-bar-height: 45px;
+  --report-hourly-chart-height: 38px;
+  --report-activity-bar-height: 36px;
+  --walk-hourly-bar-width: 7px;
+  --walk-hourly-empty-height: 3px;
+  --walk-hourly-tooltip-width: 166px;
   --rhythm-compare-wheel-height: 84px;
   --rhythm-compare-wheel-width: 120px;
   --rhythm-compare-feet-width: 122px;

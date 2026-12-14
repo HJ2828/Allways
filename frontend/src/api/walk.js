@@ -3,6 +3,7 @@ import {
   emptyWalkHome,
   todayWalk,
   weekWalks,
+  walkHistory,
 } from '../mocks/walk.js';
 import { respond } from './respond.js';
 
@@ -37,6 +38,14 @@ export function getWeekWalks() {
   return respond(areWalkRecordsCleared() ? [] : weekWalks);
 }
 
+/**
+ * 홈의 과거 날짜별 걸음 기록. 기록 삭제 시 과거 데이터도 반환하지 않습니다.
+ * @returns {Promise<Array<Pick<import('./types.js').WalkRecord, 'date' | 'steps' | 'walkMinutes' | 'minutesByTwoHours' | 'hourlyActivity'>>>}
+ */
+export function getWalkHistory() {
+  return respond(areWalkRecordsCleared() ? [] : walkHistory);
+}
+
 // 오늘 기록이 없는 홈의 표시 데이터. 전체 삭제 시 과거 7일도 비웁니다.
 export function getEmptyWalkHome() {
   return respond({
@@ -53,7 +62,13 @@ export function getEmptyWalkHome() {
  * @returns {Promise<import('./types.js').AnalysisProgress>}
  */
 export function getAnalysisProgress() {
-  return respond(areWalkRecordsCleared()
-    ? { leftSteps: 0, rightSteps: 0, requiredSteps: analysisProgress.requiredSteps }
-    : analysisProgress);
+  return respond(
+    areWalkRecordsCleared()
+      ? {
+          leftSteps: 0,
+          rightSteps: 0,
+          requiredSteps: analysisProgress.requiredSteps,
+        }
+      : analysisProgress,
+  );
 }

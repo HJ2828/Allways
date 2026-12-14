@@ -1,31 +1,22 @@
 import daylightArc from '../../assets/jiwonmarch-design/s08/daylight-arc.svg?raw';
+import HourlyActivityChart from '../../components/HourlyActivityChart.jsx';
 import { useInView } from './useInView.js';
 import styles from './SummaryPage.module.css';
 
-function SummaryTimeline({ minutesByTwoHours }) {
+export default function SummaryTimeline({ hourlyActivity }) {
   const [timelineRef, visible] = useInView(0.35);
-
-  const max = Math.max(...minutesByTwoHours, 1);
   const periods = [
-    {
-      label: '아침',
-      minutes: minutesByTwoHours.slice(0, 6).reduce((a, b) => a + b, 0),
-    },
-    {
-      label: '낮',
-      minutes: minutesByTwoHours.slice(6, 9).reduce((a, b) => a + b, 0),
-    },
-    {
-      label: '저녁',
-      minutes: minutesByTwoHours.slice(9).reduce((a, b) => a + b, 0),
-    },
-  ];
-  const ariaDescription = minutesByTwoHours
-    .map((minutes, index) =>
-      minutes ? `${index * 2}시부터 ${minutes}분` : null,
-    )
-    .filter(Boolean)
-    .join(', ');
+    { label: '아침', from: 0, to: 12 },
+    { label: '낮', from: 12, to: 18 },
+    { label: '저녁', from: 18, to: 24 },
+  ].map((period) => ({
+    ...period,
+    minutes: hourlyActivity
+      .filter(
+        (slot) => slot.fromHour >= period.from && slot.fromHour < period.to,
+      )
+      .reduce((sum, slot) => sum + slot.walkMinutes, 0),
+  }));
 
   return (
     <section
@@ -48,30 +39,9 @@ function SummaryTimeline({ minutesByTwoHours }) {
           ))}
         </div>
       </div>
-
-      <div
-        className={`${styles.bars} ${visible ? styles.barsVisible : ''}`}
-        role="img"
-        aria-label={`2시간 단위 걷기 시간. ${ariaDescription}`}
-      >
-        {minutesByTwoHours.map((minutes, index) => (
-          <span
-            key={`${index}-${minutes}`}
-            className={`${styles.bar} ${minutes === 0 ? styles.emptyBar : ''}`}
-            style={{
-              '--bar-ratio': minutes / max,
-              '--bar-delay': `${900 + index * 50}ms`,
-            }}
-          />
-        ))}
-      </div>
-      <div className={styles.hourLabels} aria-hidden="true">
-        {['00', '06', '12', '18', '24'].map((hour) => (
-          <span key={hour}>{hour}</span>
-        ))}
+      <div className={styles.hourlyChart}>
+        <HourlyActivityChart slots={hourlyActivity} variant="report" />
       </div>
     </section>
   );
 }
-
-export default SummaryTimeline;

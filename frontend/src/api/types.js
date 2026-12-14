@@ -96,7 +96,8 @@
  * @property {number} walkMinutes 걸은 시간 (분). 예: 42
  * @property {number} steps 걸음 수. 예: 4532
  * @property {number} stepsPerMinute 분당 걸음. 예: 108
- * @property {number[]} minutesByTwoHours 2시간 단위 걷기 시간 (분) 12칸. [0]이 00–02시, [11]이 22–24시
+ * @property {number[]} minutesByTwoHours 기존 화면 호환용 2시간 단위 걷기 시간 (분) 12칸
+ * @property {{fromHour: number, walkMinutes: number, steps: number}[]} hourlyActivity 00~23시의 1시간 단위 24칸. 시간·걸음 합계는 하루 값과 일치
  * @property {ContactTime} contactTime 좌우 디딘 시간·좌우 차이
  * @property {number} heelStrikePercent 뒤꿈치부터 닿은 걸음 비율 (%). 예: 74 (나머지는 그 외)
  * @property {number} stepIntervalVariationPercent 걸음 간격 변동 (%). 예: 6

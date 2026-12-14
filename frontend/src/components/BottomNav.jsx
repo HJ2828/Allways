@@ -34,7 +34,7 @@ function BottomNav({ badgeCount }) {
             to={to}
             onClick={(event) => {
               if (
-                tabPath === ROUTES.CHANGE &&
+                (tabPath === ROUTES.CHANGE || tabPath === ROUTES.WALK) &&
                 !event.defaultPrevented &&
                 event.button === 0 &&
                 !event.metaKey &&

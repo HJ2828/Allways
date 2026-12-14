@@ -251,6 +251,10 @@
   color: var(--color-status-good);
 }
 
+.hourlyChart {
+  margin: var(--spacing-sm) var(--spacing-lg) 0;
+}
+
 .bars {
   position: relative;
   display: grid;

@@ -14,6 +14,38 @@
   min-width: 28px;
 }
 
+.control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xs);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+}
+
+button.control {
+  min-height: var(--touch-target);
+  cursor: pointer;
+}
+
+.control:disabled {
+  cursor: default;
+}
+
+.control[aria-pressed='true'] .dot {
+  outline: var(--spacing-2xs) solid var(--color-text-brand);
+  outline-offset: var(--spacing-2xs);
+}
+
+.control:focus-visible {
+  outline: var(--spacing-2xs) solid var(--color-text-brand);
+  outline-offset: var(--spacing-2xs);
+  border-radius: var(--radius-sm);
+}
+
 .label {
   font-size: var(--font-caption-size);
   font-weight: var(--font-caption-weight);

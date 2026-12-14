@@ -97,7 +97,7 @@ function TodayView({ data, experimental = false }) {
               걸었어요.
             </p>
             <p className={styles.cadence}>분당 {today.stepsPerMinute}걸음</p>
-            <WalkTimeline minutesByTwoHours={today.minutesByTwoHours} />
+            <WalkTimeline hourlyActivity={today.hourlyActivity} />
           </div>
         </section>
 

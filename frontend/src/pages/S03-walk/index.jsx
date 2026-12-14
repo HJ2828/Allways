@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import {
   getAnalysisProgress,
   areWalkRecordsCleared,
   getDeviceStatus,
   getTodayWalk,
   getWeekWalks,
+  getWalkHistory,
   getEmptyWalkHome,
 } from '../../api/index.js';
 import { useScreenState } from '../../hooks/useScreenState.js';
@@ -35,8 +36,9 @@ function useWalkData() {
       getDeviceStatus(),
       getAnalysisProgress(),
       getEmptyWalkHome(),
+      getWalkHistory(),
     ])
-      .then(([today, week, device, analysis, emptyHome]) => {
+      .then(([today, week, device, analysis, emptyHome, history]) => {
         if (active)
           setResult({
             status: 'ready',
@@ -46,6 +48,7 @@ function useWalkData() {
               device,
               analysis,
               emptyHome,
+              history,
               cleared: areWalkRecordsCleared(),
             },
           });
@@ -102,6 +105,7 @@ const VIEWS = {
 
 // S-03 오늘의 걸음. 지원하는 ?state= 값은 README.md를 봅니다.
 function WalkPage() {
+  const { key: entryKey } = useLocation();
   const requested = useScreenState();
   const [, setSearchParams] = useSearchParams();
   const [{ status, data }, reload] = useWalkData();
@@ -125,7 +129,13 @@ function WalkPage() {
         title={View === LiveWalkView ? '실시간 걸음' : '오늘의 걸음'}
       />
       {failed && <ErrorView onRetry={retry} />}
-      {!failed && data && <View data={data} {...props} />}
+      {!failed && data && (
+        <View
+          key={View === RecordedHomeView ? entryKey : undefined}
+          data={data}
+          {...props}
+        />
+      )}
     </HeroGradient>
   );
 }

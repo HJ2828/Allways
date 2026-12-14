@@ -8,6 +8,21 @@
 // 시연에서 "오늘"로 보여줄 날 (목요일)
 export const DEMO_TODAY = '2026-12-17';
 
+// Figma 1470:3779, 1470:3930. 합계 42분 / 4,532걸음.
+const todayMinutes = [
+  0, 0, 0, 0, 0, 0, 1, 3, 3, 5, 0, 0, 7, 5, 0, 0, 0, 0, 4, 6, 3, 5, 0, 0,
+];
+const todaySteps = [
+  0, 0, 0, 0, 0, 0, 108, 324, 324, 540, 0, 0, 755, 540, 0, 0, 0, 0, 432, 648,
+  324, 537, 0, 0,
+];
+const hourly = (minutes, steps) =>
+  minutes.map((walkMinutes, fromHour) => ({
+    fromHour,
+    walkMinutes,
+    steps: steps[fromHour],
+  }));
+
 // 'YYYY-MM-DD'에 days일을 더한 날짜 (그 지역의 날짜)
 function addDays(dateString, days) {
   const [y, m, d] = dateString.split('-').map(Number);
@@ -32,6 +47,7 @@ export const todayWalk = {
   stepsPerMinute: 108,
   // 00–02, 02–04, … 22–24시. 합계 42분 (Figma "Activity Timeline · 시연 예시")
   minutesByTwoHours: [0, 0, 0, 4, 8, 0, 12, 0, 0, 10, 8, 0],
+  hourlyActivity: hourly(todayMinutes, todaySteps),
   contactTime: {
     leftSec: 0.61,
     rightSec: 0.63,
@@ -73,9 +89,41 @@ export const weekWalks = [true, true, false, false, false, false, true].map(
 );
 
 // Figma S-03a 홈 - 기록 없음. 과거 기록은 남고 오늘 활동만 비어 있습니다.
+// 날짜 선택 동작 확인용 시연 기록. 과거 수치는 Figma 확정 값이 아닙니다.
+export const walkHistory = [
+  {
+    date: addDays(DEMO_TODAY, -6),
+    minutesByTwoHours: [0, 0, 0, 8, 4, 0, 0, 0, 10, 0, 8, 0],
+  },
+  {
+    date: addDays(DEMO_TODAY, -5),
+    minutesByTwoHours: [0, 0, 0, 0, 0, 12, 8, 0, 0, 4, 0, 0],
+  },
+].map((record) => {
+  const walkMinutes = record.minutesByTwoHours.reduce(
+    (sum, value) => sum + value,
+    0,
+  );
+  // 과거 기록은 시연용 분포이며 2시간·하루 합계를 그대로 유지합니다.
+  const minutes = record.minutesByTwoHours.flatMap((value) => [
+    Math.floor(value / 3),
+    value - Math.floor(value / 3),
+  ]);
+  return {
+    ...record,
+    walkMinutes,
+    steps: walkMinutes * todayWalk.stepsPerMinute,
+    hourlyActivity: hourly(
+      minutes,
+      minutes.map((value) => value * todayWalk.stepsPerMinute),
+    ),
+  };
+});
+
 export const emptyWalkHome = {
   date: DEMO_TODAY,
   minutesByTwoHours: Array(12).fill(0),
+  hourlyActivity: hourly(Array(24).fill(0), Array(24).fill(0)),
   week: weekWalks.map((day) => ({
     ...day,
     walked: day.isToday ? false : day.walked,

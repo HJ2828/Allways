@@ -7,6 +7,7 @@ export {
   getAnalysisProgress,
   getTodayWalk,
   getWeekWalks,
+  getWalkHistory,
   getEmptyWalkHome,
 } from './walk.js';
 export { getDeviceOverview, getDeviceStatus, getInsolePairing } from './device.js';

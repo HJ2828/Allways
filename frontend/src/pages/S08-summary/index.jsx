@@ -102,7 +102,7 @@ function SummaryPage() {
               </div>
             </section>
 
-            <SummaryTimeline minutesByTwoHours={data.minutesByTwoHours} />
+            <SummaryTimeline hourlyActivity={data.hourlyActivity} />
 
             <GaitReport record={data} rhythm={rhythm} />
 
