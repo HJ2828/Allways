@@ -18,3 +18,6 @@ docs/00_source/*
 *.log
 dist-ssr/
 *.local
+
+# Claude 작업 산출물 폴더 (필요한 파일은 docs/로 옮겨서 커밋)
+Claude outputs/

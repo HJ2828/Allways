@@ -1,0 +1,350 @@
+// ALLWays v5.5 | PostgreSQL physical schema visualization (public 스키마)
+// v5.2 17개 + v5.5 AI 3개 = 20개. v5.3 allways_private 3개와 v5.4 삭제 함수는 설치 SQL에만 있음
+// SQL remains authoritative for CHECK, partial indexes, triggers and deferred FK.
+
+Table participants {
+  participant_id bigint [not null, increment, pk]
+  pseudonym varchar(10) [not null, unique]
+  participant_type varchar(10) [not null, default: 'tester']
+  source varchar(10) [not null, default: 'measured']
+  consent_at timestamptz [null]
+  consent_version varchar(30) [null]
+  expires_at timestamptz [null]
+  created_at timestamptz [not null, default: `now()`]
+  indexes {
+    (participant_id, source) [unique, name: 'uq_participants_id_source']
+  }
+}
+
+Table share_settings {
+  participant_id bigint [not null, pk]
+  share_steps boolean [not null, default: false]
+  share_walk_days boolean [not null, default: false]
+  share_change_notice boolean [not null, default: false]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table calibrations {
+  calibration_id bigint [not null, increment, pk]
+  client_calibration_id uuid [not null, unique]
+  participant_id bigint [not null]
+  posture varchar(10) [not null, default: 'standing']
+  calibrated_at timestamptz [not null]
+  imu_calibration jsonb [null]
+  indexes {
+    (calibration_id, participant_id) [unique, name: 'uq_calibration_owner']
+  }
+}
+
+Table calibration_channels {
+  calibration_id bigint [not null]
+  side char(1) [not null]
+  channel varchar(2) [not null]
+  r_ohm integer [not null]
+  g_zero_us real [not null]
+  g_stand_us real [null]
+  g_press_us real [null]
+  indexes {
+    (calibration_id, side, channel) [pk, name: 'pk_calibration_channels']
+  }
+}
+
+Table calibration_checks {
+  check_id bigint [not null, increment, pk]
+  client_check_id uuid [not null, unique]
+  calibration_id bigint [not null]
+  check_type varchar(10) [not null]
+  result varchar(10) [not null]
+  checked_at timestamptz [not null]
+}
+
+Table baselines {
+  baseline_id bigint [not null, increment, pk]
+  client_baseline_id uuid [not null, unique]
+  participant_id bigint [not null]
+  calibration_id bigint [not null]
+  session_id bigint [not null]
+  created_at timestamptz [not null]
+  is_active boolean [not null, default: true]
+  name varchar(40) [not null, default: '내 걸음']
+  shoe_note varchar(200) [null]
+  steps_left smallint [not null]
+  steps_right smallint [not null]
+  indexes {
+    (baseline_id, participant_id) [unique, name: 'uq_baseline_owner']
+  }
+}
+
+Table baseline_channels {
+  baseline_id bigint [not null]
+  side char(1) [not null]
+  channel varchar(2) [not null]
+  g_max_us real [not null]
+  indexes {
+    (baseline_id, side, channel) [pk, name: 'pk_baseline_channels']
+  }
+}
+
+Table baseline_metrics {
+  baseline_id bigint [not null]
+  metric varchar(30) [not null]
+  side char(1) [not null]
+  observation_unit varchar(12) [not null]
+  n integer [not null]
+  sum_value "double precision" [not null]
+  sumsq_value "double precision" [not null]
+  indexes {
+    (baseline_id, metric, side) [pk, name: 'pk_baseline_metrics']
+  }
+}
+
+Table sessions {
+  session_id bigint [not null, increment, pk]
+  participant_id bigint [not null]
+  calibration_id bigint [null]
+  baseline_id bigint [null]
+  source varchar(10) [not null, default: 'measured']
+  device_type varchar(10) [not null]
+  measurement_context varchar(12) [not null, default: 'daily_walk']
+  client_session_id uuid [not null, unique]
+  demo_asset_id varchar(100) [null]
+  dashboard_version varchar(20) [not null]
+  started_at timestamptz [not null]
+  ended_at timestamptz [null]
+  indexes {
+    (session_id, participant_id) [unique, name: 'uq_sessions_owner']
+  }
+}
+
+Table session_devices {
+  session_id bigint [not null]
+  side char(1) [not null]
+  firmware_version smallint [null]
+  packet_format varchar(10) [null]
+  sample_rate_hz smallint [null]
+  r_h_ohm integer [null]
+  r_m1_ohm integer [null]
+  r_m5_ohm integer [null]
+  indexes {
+    (session_id, side) [pk, name: 'pk_session_devices']
+  }
+}
+
+Table steps {
+  step_id bigint [not null, increment, pk]
+  session_id bigint [not null]
+  side char(1) [not null]
+  step_no integer [not null]
+  batch_id uuid [not null]
+  contact_at timestamptz [not null]
+  stance_ms integer [null]
+  swing_ms integer [null]
+  stride_ms integer [null]
+  is_valid boolean [not null]
+  strike_type varchar(10) [null]
+  peak_h_us real [null]
+  peak_m1_us real [null]
+  peak_m5_us real [null]
+  contact_h_sum_us "double precision" [null]
+  contact_m1_sum_us "double precision" [null]
+  contact_m5_sum_us "double precision" [null]
+  indexes {
+    (session_id, side, step_no) [unique, name: 'uq_steps_session_side_no']
+  }
+}
+
+Table events {
+  event_id bigint [not null, increment, pk]
+  client_event_id uuid [not null, unique]
+  participant_id bigint [not null]
+  session_id bigint [null]
+  event_type varchar(30) [not null]
+  side char(1) [null]
+  occurred_at timestamptz [not null]
+  detail jsonb [null]
+}
+
+Table sync_batches {
+  batch_id uuid [not null, pk]
+  session_id bigint [not null]
+  trigger_type varchar(12) [not null]
+  received_at timestamptz [not null, default: `now()`]
+  covered_from timestamptz [null]
+  covered_to timestamptz [null]
+  payload_sha256 char(64) [not null]
+  indexes {
+    (batch_id, session_id) [unique, name: 'uq_batch_session']
+  }
+}
+
+Table hourly_agg {
+  session_id bigint [not null]
+  local_date date [not null]
+  hour_of_day smallint [not null]
+  side char(1) [not null]
+  step_count integer [not null, default: 0]
+  valid_count integer [not null, default: 0]
+  stride_total_ms bigint [not null, default: 0]
+  stance_n integer [not null, default: 0]
+  stance_sum_ms "double precision" [not null, default: 0]
+  stance_sumsq_ms2 "double precision" [not null, default: 0]
+  swing_n integer [not null, default: 0]
+  swing_sum_ms "double precision" [not null, default: 0]
+  swing_sumsq_ms2 "double precision" [not null, default: 0]
+  stride_n integer [not null, default: 0]
+  stride_sumsq_ms2 "double precision" [not null, default: 0]
+  inner_n integer [not null, default: 0]
+  inner_sum "double precision" [not null, default: 0]
+  inner_sumsq "double precision" [not null, default: 0]
+  load_sum_us "double precision" [not null, default: 0]
+  load_n integer [not null, default: 0]
+  heel_count integer [not null, default: 0]
+  forefoot_count integer [not null, default: 0]
+  unclear_count integer [not null, default: 0]
+  fore_n integer [not null, default: 0]
+  fore_sum "double precision" [not null, default: 0]
+  fore_sumsq "double precision" [not null, default: 0]
+  cadence_n integer [not null, default: 0]
+  cadence_sum_spm "double precision" [not null, default: 0]
+  cadence_sumsq_spm2 "double precision" [not null, default: 0]
+  indexes {
+    (session_id, local_date, hour_of_day, side) [pk, name: 'pk_hourly_agg']
+  }
+}
+
+Table change_notices {
+  notice_id bigint [not null, increment, pk]
+  participant_id bigint [not null]
+  session_id bigint [not null]
+  metric varchar(30) [not null]
+  side char(1) [not null, default: 'B']
+  usual_value "double precision" [not null]
+  current_value "double precision" [not null]
+  usual_sd "double precision" [null]
+  threshold_value "double precision" [not null]
+  baseline_id bigint [null]
+  usual_from date [null]
+  usual_to date [null]
+  usual_day_count smallint [not null, default: 0]
+  rule_version varchar(20) [not null]
+  shown_at timestamptz [not null]
+}
+
+Table outings {
+  outing_id bigint [not null, increment, pk]
+  client_outing_id uuid [not null, unique]
+  participant_id bigint [not null]
+  started_at timestamptz [not null]
+  heading_home_at timestamptz [null]
+  arrived_at timestamptz [null]
+  step_count integer [null]
+  walk_ms bigint [null]
+  suggestion_shown_at timestamptz [null]
+  suggestion_reason varchar(200) [null]
+  suggestion_response varchar(10) [null]
+  responded_at timestamptz [null]
+}
+
+Table game_results {
+  game_result_id bigint [not null, increment, pk]
+  client_result_id uuid [not null, unique]
+  participant_id bigint [not null]
+  session_id bigint [not null]
+  calibration_id bigint [null]
+  game varchar(10) [not null]
+  input_mode varchar(10) [not null]
+  character_name varchar(30) [null]
+  latency_ms integer [null]
+  success_count integer [not null]
+  attempt_count integer [not null]
+  max_bpm smallint [null]
+  mean_offset_ms integer [null]
+  hold_ms_max integer [null]
+  extra_metrics jsonb [null]
+  ended_at timestamptz [not null]
+}
+
+// ---------------------------------------------------------------- v5.5 AI (2026-12-14)
+Table ai_summaries {
+  summary_id bigint [not null, increment, pk]
+  participant_id bigint [not null]
+  kind varchar(10) [not null, note: 'compare / daily / home']
+  date_a date [not null]
+  date_b date [null, note: 'compare일 때만']
+  input_sha256 char(64) [not null, note: 'AI에 보낸 집계값 JSON의 해시']
+  prompt_version varchar(20) [not null]
+  model varchar(40) [not null]
+  source varchar(10) [not null, note: 'llm / template']
+  fallback_reason varchar(30) [null, note: 'number_mismatch / banned_word / format / timeout / error / disabled (저장은 앞 3개만, 일시적 실패는 저장 안 함)']
+  summary_text varchar(500) [not null]
+  latency_ms integer [null]
+  created_at timestamptz [not null, default: `now()`]
+  indexes {
+    (participant_id, kind, date_a, date_b, input_sha256, prompt_version) [unique, name: 'uq_ai_summary_input']
+  }
+}
+
+Table ai_analysis_runs {
+  run_id bigint [not null, increment, pk]
+  client_run_id uuid [not null, unique]
+  participant_id bigint [not null]
+  local_date date [not null]
+  source_csv_sha256 char(64) [not null]
+  model_a_version varchar(40) [not null, note: '동작 인식(RF)']
+  model_b_version varchar(40) [not null, note: '닿음·떨어짐 검출(TCN)']
+  event_method_left varchar(10) [not null, note: 'model / rule (모델 걸음이 규칙의 80% 미만이면 rule)']
+  event_method_right varchar(10) [not null]
+  rule_steps_left integer [not null]
+  rule_steps_right integer [not null]
+  model_steps_left integer [not null]
+  model_steps_right integer [not null]
+  walking_share real [null, note: '0~1, 걷기로 인식한 시간 비율']
+  warnings jsonb [null]
+  analyzed_at timestamptz [not null]
+  created_at timestamptz [not null, default: `now()`]
+  indexes {
+    (participant_id, local_date, source_csv_sha256, model_a_version, model_b_version) [unique, name: 'uq_ai_run_input']
+  }
+}
+
+Table ai_analysis_metrics {
+  run_id bigint [not null]
+  metric varchar(30) [not null]
+  side char(1) [not null]
+  n integer [not null]
+  sum_value "double precision" [not null]
+  sumsq_value "double precision" [not null]
+  indexes {
+    (run_id, metric, side) [pk, name: 'pk_ai_analysis_metrics']
+  }
+}
+
+Ref fk_share_settings_participant: participants.participant_id - share_settings.participant_id [delete: cascade]
+Ref fk_calibrations_participant: calibrations.participant_id > participants.participant_id [delete: cascade]
+Ref fk_calibration_channels_calib: calibration_channels.calibration_id > calibrations.calibration_id [delete: cascade]
+Ref fk_calibration_checks_calib: calibration_checks.calibration_id > calibrations.calibration_id [delete: cascade]
+Ref fk_baselines_participant: baselines.participant_id > participants.participant_id [delete: cascade]
+Ref fk_baselines_calibration: baselines.(calibration_id, participant_id) > calibrations.(calibration_id, participant_id)
+Ref fk_baselines_session: baselines.(session_id, participant_id) > sessions.(session_id, participant_id)
+Ref fk_baseline_channels_baseline: baseline_channels.baseline_id > baselines.baseline_id [delete: cascade]
+Ref fk_baseline_metrics_baseline: baseline_metrics.baseline_id > baselines.baseline_id [delete: cascade]
+Ref fk_sessions_participant: sessions.(participant_id, source) > participants.(participant_id, source) [delete: cascade]
+Ref fk_sessions_calibration: sessions.(calibration_id, participant_id) > calibrations.(calibration_id, participant_id)
+Ref fk_sessions_baseline: sessions.(baseline_id, participant_id) > baselines.(baseline_id, participant_id)
+Ref fk_session_devices_session: session_devices.session_id > sessions.session_id [delete: cascade]
+Ref fk_steps_session: steps.session_id > sessions.session_id [delete: cascade]
+Ref fk_events_participant: events.participant_id > participants.participant_id [delete: cascade]
+Ref fk_events_session: events.(session_id, participant_id) > sessions.(session_id, participant_id) [delete: cascade]
+Ref fk_change_notices_participant: change_notices.participant_id > participants.participant_id [delete: cascade]
+Ref fk_change_notices_session: change_notices.(session_id, participant_id) > sessions.(session_id, participant_id) [delete: cascade]
+Ref fk_outings_participant: outings.participant_id > participants.participant_id [delete: cascade]
+Ref fk_game_results_participant: game_results.participant_id > participants.participant_id [delete: cascade]
+Ref fk_game_results_session: game_results.(session_id, participant_id) > sessions.(session_id, participant_id) [delete: cascade]
+Ref fk_game_results_calibration: game_results.(calibration_id, participant_id) > calibrations.(calibration_id, participant_id)
+Ref fk_batches_session: sync_batches.session_id > sessions.session_id [delete: cascade]
+Ref fk_steps_batch: steps.(batch_id, session_id) > sync_batches.(batch_id, session_id)
+Ref fk_hourly_session: hourly_agg.session_id > sessions.session_id [delete: cascade]
+Ref fk_notice_baseline: change_notices.(baseline_id, participant_id) > baselines.(baseline_id, participant_id)
+Ref fk_ai_summaries_participant: ai_summaries.participant_id > participants.participant_id [delete: cascade]
+Ref fk_ai_runs_participant: ai_analysis_runs.participant_id > participants.participant_id [delete: cascade]
+Ref fk_ai_metrics_run: ai_analysis_metrics.run_id > ai_analysis_runs.run_id [delete: cascade]
