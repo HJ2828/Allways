@@ -22,4 +22,6 @@
 | `change.thresholds` | 좌우 차이 5%p · 분당 걸음 8% · 리듬 2%p · 뒤꿈치 20%p | 서버 (API-01 특징, S-04 변화) | REQ-05.2 변화 기준 (출발값) |
 | `change.observation_asymmetry_min` | 5 | 서버 (API-01 특징 제목) | 위 좌우 차이 기준과 같음 |
 | `change.comparable_steps_per_side` | 40 | 서버 (S-04 비교할 수 있는 날) | S-04b "좌우 각 40걸음", REQ-05.1과 같음 |
+| `ai.daily_call_limit` | 300 | 서버 (AI 요약) | 서울 날짜 기준 하루 OpenAI 호출 수 상한. 넘으면 AI를 부르지 않고 규칙 문장 (비용 보호) |
+| `ai.today_refresh_min` | 30 | 서버 (AI 요약 home·daily) | 오늘 날짜 요약은 이 분 단위로만 새로 만듦. 그 안에는 마지막 저장본 |
 | `usual_trend_min` | 지표별 최소폭 | 서버 → `usual_3days()` | REQ-05.2 (2026-12-09 결정) |
