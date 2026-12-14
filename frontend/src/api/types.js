@@ -86,6 +86,7 @@
  * @property {number} fromHour 시작 시각 (0~22)
  * @property {number} leftSec 왼발 걸음 시간 (초)
  * @property {number} rightSec 오른발 걸음 시간 (초)
+ * @property {number | null} [beatIntervalSec] 서버에서 제공하는 좌우 교대 간격 (초).
  */
 
 /**
@@ -320,6 +321,24 @@
  * @property {AIAnalysisDay} before 이전 날
  * @property {AIAnalysisDay} after 이후 날
  * @property {{walkMinutes:number,steps:number} | null} difference 기본 두 날짜의 시간대 합계에서 계산한 차이
+ * @property {boolean} [comparable] 두 날짜 모두 서버의 비교 기준을 충족하는지
+ * @property {{amount:string,strike:string,rhythm:string}} [headlines] 서버의 기록 비교 문장
+ * @property {{modelSteps:number,ruleSteps:number} | null} [aiAnalysis] 보행 모델과 규칙의 걸음 합계
+ */
+
+/**
+ * @typedef {Object} ParticipantContext
+ * @property {string} pseudonym 요청 경로에 쓰는 가명
+ * @property {'tester'|'visitor'|'fixture'} participantType 서버가 승인한 참가자 유형
+ * @property {'measured'|'demo'|'simulated'} source 기록 출처
+ * @property {string | null} expiresAt 체험 만료 시각
+ * @property {string} displayId 사람이 읽는 가명
+ */
+
+/**
+ * @typedef {Object} AnalysisSummary
+ * @property {string[]} textLines 화면 안내 문장
+ * @property {'llm'|'template'} source 서버의 문장 출처
  */
 
 /**
