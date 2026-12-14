@@ -40,10 +40,13 @@ function TodayView({ data, experimental = false }) {
 
   // 펼치고 접어도 스크롤 위치는 그대로 둡니다.
   const setExperimental = (open) => {
-    setSearchParams({ state: open ? 'experimental' : 'details' }, {
-      replace: true,
-      preventScrollReset: true,
-    });
+    setSearchParams(
+      { state: open ? 'experimental' : 'details' },
+      {
+        replace: true,
+        preventScrollReset: true,
+      },
+    );
   };
 
   const scrollToRecord = () => {
@@ -76,7 +79,11 @@ function TodayView({ data, experimental = false }) {
       <div className={styles.leg}>
         <IeumiBubble
           message={today.comparison.message}
-          caption={`${formatMonthDay(today.comparison.baselineDate)} 평소 걸음과 비교했어요`}
+          caption={
+            today.comparison.baselineDate
+              ? `${formatMonthDay(today.comparison.baselineDate)} 평소 걸음과 비교했어요`
+              : undefined
+          }
         />
 
         {/* 01 오늘 활동 */}
@@ -93,10 +100,12 @@ function TodayView({ data, experimental = false }) {
           <p className={styles.walkedToday}>오늘도 걸었어요</p>
           <div className={styles.activity}>
             <p className={styles.activitySummary}>
-              {today.walkMinutes}분 동안 {formatNumber(today.steps)}걸음
-              걸었어요.
+              {today.walkMinutes != null && today.walkMinutes + '분 동안 '}
+              {formatNumber(today.steps)}걸음 걸었어요.
             </p>
-            <p className={styles.cadence}>분당 {today.stepsPerMinute}걸음</p>
+            {today.stepsPerMinute != null && (
+              <p className={styles.cadence}>분당 {today.stepsPerMinute}걸음</p>
+            )}
             <WalkTimeline hourlyActivity={today.hourlyActivity} />
           </div>
         </section>
@@ -147,19 +156,22 @@ function TodayView({ data, experimental = false }) {
             인솔이 측정한 발의 눌림과 착지 기록이에요.
           </p>
           <FootContactCard footContact={device.footContact} />
-          {experimental ? (
-            <ExperimentalCard
-              landingAngle={today.landingAngle}
-              onCollapse={() => setExperimental(false)}
+          {today.landingAngle &&
+            (experimental ? (
+              <ExperimentalCard
+                landingAngle={today.landingAngle}
+                onCollapse={() => setExperimental(false)}
+              />
+            ) : (
+              <ExperimentalToggle onClick={() => setExperimental(true)} />
+            ))}
+          {!data.visitor && (
+            <LinkCard
+              to={ROUTES.SUMMARY}
+              title="오늘 요약"
+              description="오늘의 걸음과 평소 대비 변화"
             />
-          ) : (
-            <ExperimentalToggle onClick={() => setExperimental(true)} />
           )}
-          <LinkCard
-            to={ROUTES.SUMMARY}
-            title="오늘 요약"
-            description="오늘의 걸음과 평소 대비 변화"
-          />
           <LinkCard
             to={ROUTES.CALIBRATION}
             title="센서 보정"

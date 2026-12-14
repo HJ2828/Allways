@@ -23,7 +23,7 @@ const HIDDEN_BOTTOM = '0px 0px -160px 0px';
 
 // 막대 길이: 1초를 꽉 찬 막대로 봅니다 (Figma 0.61초 → 170 중 103.7)
 const toBarPercent = (sec) => `${Math.min(Math.max(sec, 0), 1) * 100}%`;
-const formatSec = (sec) => `${sec.toFixed(2)}초`;
+const formatSec = (sec) => (sec == null ? '—' : `${sec.toFixed(2)}초`);
 
 // shown: 화면에 들어왔는지. 들어오면 막대가 왼쪽부터 제 길이까지 차오릅니다.
 function ContactRow({ label, sec, tone, shown }) {
@@ -48,7 +48,10 @@ function GaitRecordCard({
   heelStrikePercent,
   stepIntervalVariationPercent,
 }) {
-  const otherPercent = 100 - heelStrikePercent;
+  const otherPercent =
+    heelStrikePercent == null
+      ? null
+      : Number((100 - heelStrikePercent).toFixed(1));
   // 그래프마다 화면에 들어오면 움직이기 시작합니다.
   // 화면 아래에 붙은 버튼과 하단 탭에 가려 있는 동안 끝나 버리지 않도록, 그 위로 올라와야 시작합니다.
   const [contactRef, contactShown] = useInView(0.6, HIDDEN_BOTTOM);
@@ -72,8 +75,10 @@ function GaitRecordCard({
           shown={contactShown}
         />
         <p className={styles.meta}>
-          평균 {contactTime.averageSec.toFixed(2)}초 · 좌우 차이{' '}
-          {contactTime.asymmetryPercent}%
+          평균 {formatSec(contactTime.averageSec)} · 좌우 차이{' '}
+          {contactTime.asymmetryPercent == null
+            ? '—'
+            : contactTime.asymmetryPercent + '%'}
         </p>
         <p className={styles.note}>막대는 발을 땅에 댄 시간이에요.</p>
       </div>
@@ -96,7 +101,8 @@ function GaitRecordCard({
             />
           </span>
           <p className={styles.note}>
-            뒤꿈치 {heelStrikePercent}% · 그 외 {otherPercent}%
+            뒤꿈치 {heelStrikePercent == null ? '—' : heelStrikePercent + '%'} ·
+            그 외 {otherPercent == null ? '—' : otherPercent + '%'}
           </p>
         </div>
       </div>
@@ -127,7 +133,10 @@ function GaitRecordCard({
           ))}
         </div>
         <p className={styles.variation}>
-          간격 변동 {stepIntervalVariationPercent}%
+          간격 변동{' '}
+          {stepIntervalVariationPercent == null
+            ? '—'
+            : stepIntervalVariationPercent + '%'}
         </p>
         <p className={styles.small}>파동 하나는 한 걸음 · 높이는 설명용</p>
       </div>

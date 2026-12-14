@@ -1,7 +1,6 @@
 import { useId, useState } from 'react';
 import Card from '../../components/Card.jsx';
 import heel from '../../assets/jiwonmarch-design/s08/report-heel.svg';
-import LandingAngles from '../S03-walk/LandingAngles.jsx';
 import RhythmDial from './RhythmDial.jsx';
 import styles from './GaitReport.module.css';
 
@@ -117,65 +116,49 @@ function RhythmChart({ slots, selectedHour, onSelect }) {
 }
 
 export default function GaitReport({ record, rhythm }) {
-  const { heelStrikePercent, landingAngle } = record;
+  const { heelStrikePercent } = record;
   const [rhythmHour, setRhythmHour] = useState(10);
   return (
     <div className={styles.sections}>
-      <section aria-labelledby="gait-title">
-        <h2 id="gait-title">나의 걸음걸이</h2>
-        <Card className={styles.card}>
-          <div className={styles.heel}>
-            <img src={heel} alt="" />
-            <div>
-              <h3>뒤꿈치부터 닿는 걸음이 많아요</h3>
-              <div className={styles.ratio} aria-hidden="true">
-                <span style={{ width: `${heelStrikePercent}%` }} />
+      {(heelStrikePercent != null || rhythm.length > 0) && (
+        <section aria-labelledby="gait-title">
+          <h2 id="gait-title">나의 걸음걸이</h2>
+          <Card className={styles.card}>
+            {heelStrikePercent != null && (
+              <div className={styles.heel}>
+                <img src={heel} alt="" />
+                <div>
+                  <h3>뒤꿈치부터 닿는 걸음이 많아요</h3>
+                  <div className={styles.ratio} aria-hidden="true">
+                    <span style={{ width: `${heelStrikePercent}%` }} />
+                  </div>
+                  <p>
+                    뒤꿈치 {heelStrikePercent}% · 그 외{' '}
+                    {Number((100 - heelStrikePercent).toFixed(1))}%
+                  </p>
+                </div>
               </div>
-              <p>
-                뒤꿈치 {heelStrikePercent}% · 그 외 {100 - heelStrikePercent}%
-              </p>
-            </div>
-          </div>
-          <hr />
-          <RhythmDial
-            slots={rhythm}
-            selectedHour={rhythmHour}
-            onSelect={setRhythmHour}
-          />
-          <h3>시간대별 기록</h3>
-          <p>막대가 길수록 발을 디딘 시간이 길어요.</p>
-          <RhythmChart
-            slots={rhythm}
-            selectedHour={rhythmHour}
-            onSelect={setRhythmHour}
-          />
-        </Card>
-      </section>
-      <section aria-labelledby="angle-title">
-        <h2 id="angle-title">두 발의 착지 각도</h2>
-        <Card className={styles.card}>
-          <p>발이 바닥에 닿는 순간의 각도예요.</p>
-          <div className={styles.animatedAngles}>
-            <LandingAngles
-              leftDeg={landingAngle.leftDeg}
-              rightDeg={landingAngle.rightDeg}
-            />
-          </div>
-          <div className={styles.difference}>
-            <span>좌우 각도 차이</span>
-            <strong>
-              {Math.abs(landingAngle.leftDeg - landingAngle.rightDeg).toFixed(
-                1,
-              )}
-              °
-            </strong>
-          </div>
-          <p className={styles.note}>
-            센서로 추정한 실험 지표예요. 건강 상태를 판단하는 용도로 사용하지
-            않아요.
-          </p>
-        </Card>
-      </section>
+            )}
+            {heelStrikePercent != null && rhythm.length > 0 && <hr />}
+            {rhythm.length > 0 && (
+              <>
+                <RhythmDial
+                  slots={rhythm}
+                  selectedHour={rhythmHour}
+                  onSelect={setRhythmHour}
+                />
+                <h3>시간대별 기록</h3>
+                <p>막대가 길수록 발을 디딘 시간이 길어요.</p>
+                <RhythmChart
+                  slots={rhythm}
+                  selectedHour={rhythmHour}
+                  onSelect={setRhythmHour}
+                />
+              </>
+            )}
+          </Card>
+        </section>
+      )}
       <p className={styles.note}>이 기록만으로 건강 상태를 판단하지 않아요.</p>
     </div>
   );
