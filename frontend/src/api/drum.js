@@ -28,7 +28,7 @@ export function getDrumSongs() {
       previousHits: hasRecord ? record.bestHits : 0,
       hasRecord,
       description: locked
-        ? `잠김 · ${index === 1 ? '행진' : '장단'} 성공 시 열림`
+        ? `잠김 · ${previous.title} 성공 시 열림`
         : hasRecord ? `지난번 최고 ${record.bestHits}회` : '',
     };
   });

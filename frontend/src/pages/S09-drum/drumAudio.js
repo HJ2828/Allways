@@ -9,6 +9,7 @@ export function enableDrumAudio() {
   } catch {
     /* 오디오 미지원 시에도 박자 판정은 동작합니다. */
   }
+  return audio;
 }
 
 export function playDrumSound(side) {
@@ -32,4 +33,22 @@ export function playDrumSound(side) {
     source.disconnect();
     gain.disconnect();
   };
+  if (side === 'right') {
+    // 저음이 약한 휴대폰 스피커에서도 킥의 어택을 들을 수 있게 합니다.
+    const attack = audio.createOscillator();
+    const attackGain = audio.createGain();
+    attack.type = 'triangle';
+    attack.frequency.setValueAtTime(900, now);
+    attack.frequency.exponentialRampToValueAtTime(180, now + 0.035);
+    attackGain.gain.setValueAtTime(0.12, now);
+    attackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+    attack.connect(attackGain);
+    attackGain.connect(audio.destination);
+    attack.start();
+    attack.stop(now + 0.05);
+    attack.onended = () => {
+      attack.disconnect();
+      attackGain.disconnect();
+    };
+  }
 }
