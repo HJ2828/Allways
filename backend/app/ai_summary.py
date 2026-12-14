@@ -38,6 +38,14 @@ FAILURE_LIMIT = 2  # 연달아 이만큼 실패하면 쿨다운
 # 일시적 실패는 저장하지 않는다 (위 설명). 저장하는 이유: number_mismatch · banned_word · format
 TRANSIENT = ("disabled", "timeout", "error")
 # sentences.FORBIDDEN_WORDS에 더해 의료·판단·평가 표현과 연령 명칭(AGENTS F8)을 막습니다.
+# 지시문의 예시 표현을 날짜 대신 그대로 베낀 문장 ("앞 날짜보다", "앞 11월 3일보다 뒤 11월 4일에는") (이유 format)
+LITERAL_ORDER = re.compile(r"(?:앞|뒤)\s*(?:날짜|\d{1,2}월)")
+# 입력에 없는 항목을 "없다"고 말하는 표현 (이유 format)
+MISSING_PHRASES = ("기록이 없", "기록 없", "측정되지", "측정 안", "데이터가 없")
+DIRECTION_UP = ("많았", "늘었", "늘어", "더 걸")
+DIRECTION_DOWN = ("적었", "줄었", "줄어", "덜 걸")
+STEPS_CLAUSE = re.compile(r"걸음 수|\d[\d,]*\s*걸음")  # 걸음 수 이야기를 하는 절 ("뒤꿈치부터 딛는 걸음"은 제외)
+CLAUSE_SPLIT = re.compile(r"[,.]|(?<=[았었였])(?:고|으며|며)(?=\s)")  # 절 나눔: 쉼표, 마침표, 과거형 뒤 연결어미
 # 의료 금지어는 아니지만 쓰지 않기로 한 용어 (이유는 banned_word가 아니라 format)
 BANNED_TERMS = ("보폭",)
 EXTRA_BANNED = (
@@ -54,6 +62,7 @@ SYSTEM_PROMPT = """당신은 걸음 기록을 알려 주는 도우미입니다. 
 - 입력에 있는 숫자와 날짜(label의 "월 일")만 씁니다. 새 숫자를 만들거나 반올림·환산하지 않습니다.
 - 차이는 diff에 있는 값만 씁니다. 그 밖의 차이·합·평균은 계산하지 않습니다.
 - 값이 null이면 그 값은 말하지 않습니다.
+- 입력에 없는 항목은 언급하지 않습니다. '기록이 없다', '측정되지 않았다'고 쓰지 않습니다.
 - 진단·질환·치료·위험·낙상·근력·교정 같은 의료 표현과, 좋다·나쁘다·정상·개선 같은 판단·평가 표현을 쓰지 않습니다.
 - 사실을 담담하게 알려 주고, 마지막 줄은 부담 없는 걷기 제안이나 안내로 맺습니다.
 - 마지막 줄(내일 제안·안내)에는 숫자를 쓰지 않습니다. 목표 걸음 수나 목표 시간을 제시하지 않습니다.
@@ -64,7 +73,11 @@ SYSTEM_PROMPT = """당신은 걸음 기록을 알려 주는 도우미입니다. 
 - 비율끼리의 차이는 "%p"로 씁니다 (예: 6%p 높았어요). diff.heel_strike_pct가 이 차이입니다.
 - 각 줄은 마침표(.)로 끝냅니다."""
 LINES_RULE = {  # 줄 수·숫자 위치는 검사 코드가 다시 확인합니다
-    "compare": "정확히 2줄. 1줄은 두 날을 비교한 사실 문장으로, 수치는 모두 이 줄에 씁니다. 2줄은 숫자 없는 내일 걷기 제안 한 문장만 씁니다.",
+    "compare": ("정확히 2줄. 1줄은 두 날을 비교한 사실 문장으로, 수치는 모두 이 줄에 씁니다. 2줄은 숫자 없는 내일 걷기 제안 한 문장만 씁니다.\n"
+                "- 문장은 \"{첫째 날짜}보다 {둘째 날짜}에는 …\" 순서로 고정합니다. 중괄호 자리에는 days의 첫째·둘째 항목의 label(예: 11월 3일)을 그대로 넣습니다. 순서를 바꾸지 않고, \"앞 날짜\"·\"뒤 날짜\" 같은 말은 쓰지 않습니다.\n"
+                "- 달라진 항목이 하나도 없으면 \"{첫째 날짜}과 {둘째 날짜}은 모두 같았어요\"로 씁니다.\n"
+                "- 방향은 diff의 direction 값대로 씁니다. up은 '늘었어요/많았어요', down은 '줄었어요/적었어요', same은 '같았어요'입니다. direction과 반대로 쓰지 않습니다.\n"
+                "- 비교하는 항목은 diff에 있는 걸음 수·걷는 시간·먼저 닿는 곳뿐이며, 1줄에는 direction이 same이 아닌(달라진) 항목만 최대 2개 씁니다. same인 항목은 숫자 없이 '나머지는 같았어요'로 묶습니다."),
     "daily": "정확히 2줄. 1줄은 하루 요약 문장으로, 수치는 모두 이 줄에 씁니다. 2줄은 숫자 없는 내일 안내 한 문장만 씁니다.",
     "home": "정확히 1줄. 한 줄 안에 수치 문장 1개와 숫자 없는 짧은 안내 1개를 마침표로 나누어 씁니다 (홈 화면 말풍선).",
 }
@@ -232,6 +245,22 @@ def suggestion_part(kind: str, lines: list[str]) -> str:
     return lines[0].rstrip(".").rsplit(". ", 1)[-1] if ". " in lines[0] else ""
 
 
+def steps_direction_conflict(line: str, direction: str | None) -> bool:
+    """걸음 수를 말하는 절에 서버가 정한 방향과 반대되는 표현이 있으면 True. 다른 항목 절(예: 먼저 닿는 곳)은 보지 않습니다."""
+    opposite = {"down": DIRECTION_UP, "up": DIRECTION_DOWN}.get(direction)
+    if not opposite:
+        return False
+    return any(STEPS_CLAUSE.search(clause) and any(word in clause for word in opposite)
+               for clause in CLAUSE_SPLIT.split(line))
+
+
+def date_order_reversed(line: str, facts: dict) -> bool:
+    """두 날짜가 다 나오는데 뒤 날짜가 앞 날짜보다 먼저 나오면 True ("앞 날짜보다 뒤 날짜가" 순서 고정)."""
+    first, second = ((int(m), int(d)) for m, d in (DATE_TEXT.findall(day["label"])[0] for day in facts["days"]))
+    seen = [(int(m), int(d)) for m, d in DATE_TEXT.findall(line)]
+    return first in seen and second in seen and seen.index(first) > seen.index(second)
+
+
 def heel_values(facts: dict) -> set[Decimal]:
     days = facts.get("days") or [facts["day"]]
     return {Decimal(str(d["heel_strike_pct"])) for d in days if d.get("heel_strike_pct") is not None}
@@ -245,7 +274,7 @@ def validate(kind: str, text: str, facts: dict) -> tuple[list[str] | None, str |
     joined = " ".join(lines)
     if not sentences.is_allowed(joined) or any(word in joined for word in EXTRA_BANNED):
         return None, "banned_word"
-    if any(term in joined for term in BANNED_TERMS):
+    if any(term in joined for term in BANNED_TERMS + MISSING_PHRASES) or LITERAL_ORDER.search(joined):
         return None, "format"
     if {(int(m), int(d)) for m, d in DATE_TEXT.findall(joined)} - allowed_dates(facts):
         return None, "number_mismatch"
@@ -254,6 +283,9 @@ def validate(kind: str, text: str, facts: dict) -> tuple[list[str] | None, str |
         number = _decimal(token)
         if number is None or number not in allowed:
             return None, "number_mismatch"
+    if kind == "compare":
+        if steps_direction_conflict(lines[0], facts["diff"]["steps"]["direction"]) or date_order_reversed(lines[0], facts):
+            return None, "format"
     if NUMBER.search(suggestion_part(kind, lines)):  # 목표 걸음 수·시간 같은 숫자를 제안에 쓰지 못하게
         return None, "format"
     heel = heel_values(facts)

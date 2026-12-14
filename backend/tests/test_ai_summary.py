@@ -96,7 +96,7 @@ def test_normal_llm_summary_is_saved_and_payload_has_only_aggregates(seeded, db,
     summary = get_summary(seeded)
     assert set(summary) == {"text_lines", "source", "prompt_version", "created_at"}
     assert summary["source"] == "llm" and summary["text_lines"] == GOOD_COMPARE.split("\n")
-    assert summary["prompt_version"] == ai_summary.ai_rules()["prompt_version"] == "2026-12-14.3"
+    assert summary["prompt_version"] == ai_summary.ai_rules()["prompt_version"] == "2026-12-14.4"
     saved = stored(db, seeded)
     assert [(r["kind"], r["source"], r["fallback_reason"], r["model"]) for r in saved] == [
         ("compare", "llm", None, "test-model")]
@@ -117,7 +117,9 @@ def test_normal_llm_summary_is_saved_and_payload_has_only_aggregates(seeded, db,
                      "stance_left_sec": 0.61, "stance_right_sec": 0.65, "beat_interval_sec": 0.51}
     assert day_b == {"label": label(DAY_B), "steps": 400, "walk_minutes": 3, "heel_strike_pct": 50,
                      "stance_left_sec": 0.7, "stance_right_sec": 0.6, "beat_interval_sec": 0.5}
-    assert facts["diff"] == {"steps": 300, "walk_minutes": 3, "heel_strike_pct": 24}
+    # 앞 날(A)보다 뒤 날(B)이 어떤지: 서버가 방향을 정함
+    assert facts["diff"] == {"steps": {"value": 300, "direction": "down"}, "walk_minutes": {"value": 3, "direction": "down"},
+                             "heel_strike_pct": {"value": 24, "direction": "down"}}
 
 
 def test_same_input_second_time_does_not_call_the_client(seeded, db, llm):
@@ -146,7 +148,8 @@ def test_number_mismatch_falls_back_to_template_and_is_cached(seeded, db, llm):
     fake = llm(FakeClient(GOOD_COMPARE.replace("300걸음", "301걸음")))
     summary = get_summary(seeded)
     assert summary["source"] == "template"
-    assert summary["text_lines"] == [f"{label(DAY_A)}보다 {label(DAY_B)}이 3분, 300걸음 덜 걸었어요.",
+    # 걸음·시간·먼저 닿는 곳이 모두 줄어 3개가 달라졌으므로 앞의 2개만 씀
+    assert summary["text_lines"] == [f"{label(DAY_A)}보다 {label(DAY_B)}에는 걸음 수가 300걸음 줄었고, 걷는 시간이 3분 줄었어요.",
                                      sentences.SUMMARY_TOMORROW]
     assert [(r["source"], r["fallback_reason"]) for r in stored(db, seeded)] == [("template", "number_mismatch")]
     assert get_summary(seeded)["text_lines"] == summary["text_lines"] and len(fake.calls) == 1
@@ -323,7 +326,7 @@ def test_percent_without_p_is_format():
     assert ok
     # diff와 같은 값이 실제 비율이기도 하면(애매하면) 막지 않음
     both = {"days": [{**FACTS["days"][0], "heel_strike_pct": 50}, {**FACTS["days"][1], "heel_strike_pct": 51}],
-            "diff": {**FACTS["diff"], "heel_strike_pct": 1}}
+            "diff": {**FACTS["diff"], "heel_strike_pct": {"value": 1, "direction": "up"}}}
     assert ai_summary.validate("compare", "뒤꿈치 착지는 50%에서 51%였어요." + SECOND, both)[0]
 
 
@@ -338,6 +341,115 @@ def test_period_added_line_must_still_fit_the_length_limit():
     line = "가" * 120  # 120자에 마침표를 붙이면 121자 → 길이 위반
     lines, reason = ai_summary.validate("compare", line + "\n내일도 걸어 보세요", FACTS)
     assert lines is None and reason == "format"
+
+
+# ---------------------------------------------------------------- 3e: 입력에 없는 항목 · 방향 · 순서
+def facts_with(**directions):
+    """FACTS에서 항목별 방향만 바꾼 입력 (값은 그대로)."""
+    diff = {key: {**item, "direction": directions.get(key, item["direction"])} for key, item in FACTS["diff"].items()}
+    return {**FACTS, "diff": diff}
+
+
+@pytest.mark.parametrize("phrase", ["기록이 없어요", "기록 없이", "측정되지 않았어요", "측정 안 됐어요", "데이터가 없어요"])
+def test_saying_an_item_is_missing_is_format(phrase):
+    text = f"12월 3일보다 12월 17일에는 걸음 수가 2,712걸음 늘었고 박자 간격은 {phrase}." + SECOND
+    assert ai_summary.validate("compare", text, FACTS) == (None, "format")
+    assert ai_summary.validate("home", f"12월 3일에는 5,000걸음 걸었어요. 디딘 시간은 {phrase}.",
+                               {"kind": "home", "day": FACTS["days"][0]}) == (None, "format")
+
+
+def test_direction_words_must_follow_the_server_direction():
+    up = "12월 3일보다 12월 17일에는 걸음 수가 2,712걸음 늘었어요." + SECOND
+    down_text = "12월 3일보다 12월 17일에는 걸음 수가 2,712걸음 줄었어요." + SECOND
+    assert ai_summary.validate("compare", up, FACTS)[0]                                   # up + 늘었 → 통과
+    assert ai_summary.validate("compare", down_text, FACTS) == (None, "format")           # up인데 줄었
+    for word in ("적었어요", "덜 걸었어요", "줄어들었어요"):
+        text = f"12월 3일보다 12월 17일에는 걸음 수가 2,712걸음 {word}." + SECOND
+        assert ai_summary.validate("compare", text, FACTS) == (None, "format"), word
+    down = facts_with(steps="down")
+    assert ai_summary.validate("compare", down_text, down)[0]
+    for word in ("많았어요", "늘었어요", "더 걸었어요"):
+        text = f"12월 3일보다 12월 17일에는 걸음 수가 2,712걸음 {word}." + SECOND
+        assert ai_summary.validate("compare", text, down) == (None, "format"), word
+
+
+def test_direction_check_does_not_block_other_items_in_the_same_sentence():
+    down = facts_with(steps="down")  # 걸음은 줄고, 시간·먼저 닿는 곳은 up
+    for text in ("12월 3일보다 12월 17일에는 걸음 수가 2,712걸음 줄었고, 걷는 시간이 23분 늘었어요.",
+                 "12월 3일보다 12월 17일에는 걸음 수가 2,712걸음 줄었고 먼저 닿는 곳이 1%p 늘었어요.",  # 쉼표 없이 이어도 절을 나눔
+                 "12월 3일보다 12월 17일에는 걸음 수가 2,712걸음 줄었고, 나머지는 같았어요."):
+        lines, reason = ai_summary.validate("compare", text + SECOND, down)
+        assert lines, (text, reason)
+    # 숫자 없이 "뒤꿈치부터 딛는 걸음"을 말하는 절은 걸음 수 절이 아님
+    ok, reason = ai_summary.validate("compare", "12월 3일보다 12월 17일에는 걸음 수가 2,712걸음 줄었고, 뒤꿈치부터 딛는 걸음이 늘었어요." + SECOND, down)
+    assert ok, reason
+    # same이면 방향 검사는 하지 않음
+    assert ai_summary.validate("compare", "12월 3일보다 12월 17일에는 걸음 수가 2,712걸음 늘었어요." + SECOND, facts_with(steps="same"))[0]
+
+
+@pytest.mark.parametrize("text", [
+    "앞 날짜보다 뒤 날짜에는 걸음 수가 2,712걸음 늘었어요.",
+    "앞 12월 3일보다 뒤 12월 17일에는 걸음 수가 2,712걸음 늘었어요.",
+    "12월 3일보다 뒤 날짜에는 걸음 수가 2,712걸음 늘었어요.",
+])
+def test_copying_the_prompt_example_instead_of_dates_is_format(text):
+    assert ai_summary.validate("compare", text + SECOND, FACTS) == (None, "format")
+
+
+def test_date_order_is_before_then_after():
+    ok, reason = ai_summary.validate("compare", "12월 3일보다 12월 17일에는 걸음 수가 2,712걸음 늘었어요." + SECOND, FACTS)
+    assert ok, reason
+    reversed_text = "12월 17일은 12월 3일보다 걸음 수가 2,712걸음 늘었어요." + SECOND
+    assert ai_summary.validate("compare", reversed_text, FACTS) == (None, "format")
+    # 날짜를 하나만 쓰면 순서를 따지지 않음
+    assert ai_summary.validate("compare", "12월 17일에는 걸음 수가 2,712걸음 늘었어요." + SECOND, FACTS)[0]
+
+
+def test_server_decides_the_direction_from_date_a_to_date_b(seeded, llm):
+    fake = llm(FakeClient(GOOD_COMPARE))
+    get_summary(seeded, DAY_A, DAY_B)   # A(700걸음) → B(400걸음): down
+    get_summary(seeded, DAY_B, DAY_A)   # 순서를 바꾸면 up. days도 [B, A] 순서
+    first, second = (json.loads(call["messages"][1]["content"]) for call in fake.calls)
+    assert [d["label"] for d in first["days"]] == [label(DAY_A), label(DAY_B)]
+    assert [d["label"] for d in second["days"]] == [label(DAY_B), label(DAY_A)]
+    assert {k: v["direction"] for k, v in first["diff"].items()} == {"steps": "down", "walk_minutes": "down", "heel_strike_pct": "down"}
+    assert {k: v["direction"] for k, v in second["diff"].items()} == {"steps": "up", "walk_minutes": "up", "heel_strike_pct": "up"}
+    assert first["diff"]["steps"]["value"] == second["diff"]["steps"]["value"] == 300  # 값은 절댓값
+
+
+def test_prompt_has_the_direction_order_missing_item_and_two_item_rules():
+    prompt = ai_summary.SYSTEM_PROMPT.format(lines_rule=ai_summary.LINES_RULE["compare"], max_chars=120)
+    assert "입력에 없는 항목은 언급하지 않습니다. '기록이 없다', '측정되지 않았다'고 쓰지 않습니다." in prompt
+    assert "{첫째 날짜}보다 {둘째 날짜}에는" in prompt and "label(예: 11월 3일)을 그대로" in prompt and "순서를 바꾸지 않고" in prompt
+    assert "모두 같았어요" in prompt
+    assert "up은 '늘었어요/많았어요', down은 '줄었어요/적었어요', same은 '같았어요'" in prompt
+    assert "달라진) 항목만 최대 2개" in prompt and "'나머지는 같았어요'" in prompt
+
+
+def item(value, direction):
+    return {"value": value, "direction": direction}
+
+
+def template_for(steps, minutes, heel):
+    facts = {"days": FACTS["days"], "diff": {"steps": steps, "walk_minutes": minutes, "heel_strike_pct": heel}}
+    lines = sentences.summary_compare_lines(facts)
+    assert ai_summary.validate("compare", "\n".join(lines), facts) == (lines, None)  # 템플릿도 같은 검사를 통과
+    return lines[0]
+
+
+def test_compare_template_uses_the_same_directions_order_and_two_item_limit():
+    same = item(0, "same")
+    assert template_for(item(80, "up"), same, same) == "12월 3일보다 12월 17일에는 걸음 수가 80걸음 늘었고, 나머지는 같았어요."
+    assert template_for(item(1200, "down"), item(2, "up"), same) == \
+        "12월 3일보다 12월 17일에는 걸음 수가 1,200걸음 줄었고, 걷는 시간이 2분 늘었고, 나머지는 같았어요."
+    assert template_for(same, same, item(30, "down")) == "12월 3일보다 12월 17일에는 먼저 닿는 곳이 30%p 줄었고, 나머지는 같았어요."
+    assert template_for(item(80, "up"), item(2, "down"), same) == "12월 3일보다 12월 17일에는 걸음 수가 80걸음 늘었고, 걷는 시간이 2분 줄었고, 나머지는 같았어요."
+    # 달라진 항목이 3개면 앞의 2개만 쓰고, "나머지는 같았어요"로 묶지 않음
+    assert template_for(item(80, "up"), item(2, "down"), item(30, "down")) == \
+        "12월 3일보다 12월 17일에는 걸음 수가 80걸음 늘었고, 걷는 시간이 2분 줄었어요."
+    assert template_for(same, same, same) == "12월 3일과 12월 17일은 모두 같았어요."
+    # 비교할 값이 없는 항목이 있으면 "나머지는 같았어요"로 묶지 않음
+    assert template_for(item(80, "up"), item(None, None), same) == "12월 3일보다 12월 17일에는 걸음 수가 80걸음 늘었어요."
 
 
 # ---------------------------------------------------------------- 서킷 브레이커
@@ -468,7 +580,8 @@ FACTS = {"kind": "compare", "days": [
      "stance_left_sec": 0.62, "stance_right_sec": 0.6, "beat_interval_sec": 0.55},
     {"label": "12월 17일", "steps": 7712, "walk_minutes": 63, "heel_strike_pct": 72,
      "stance_left_sec": 0.6, "stance_right_sec": 0.6, "beat_interval_sec": 0.5}],
-    "diff": {"steps": 2712, "walk_minutes": 23, "heel_strike_pct": 1}}
+    "diff": {"steps": {"value": 2712, "direction": "up"}, "walk_minutes": {"value": 23, "direction": "up"},
+             "heel_strike_pct": {"value": 1, "direction": "up"}}}
 SECOND = "\n내일도 걸어 보세요."
 
 

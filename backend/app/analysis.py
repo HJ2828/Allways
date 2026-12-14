@@ -275,11 +275,14 @@ def day_facts(day: date, row: dict) -> dict:
 
 
 def compare_diff(first: dict, second: dict) -> dict:
-    """두 날의 차이(절댓값): 걸음 수, 분, 뒤꿈치 착지 %p. 화면 값끼리 뺀 값이라 허용 숫자 집합과 같습니다."""
-    def gap(key):
+    """앞 날(date_a)보다 뒤 날(date_b)이 어떤지: 차이(절댓값)와 방향(up·down·same). 방향은 서버가 정하고 AI는 따르기만 합니다.
+    값은 화면 값끼리 뺀 것이라 허용 숫자 집합과 같습니다."""
+    def item(key):
         a, b = first.get(key), second.get(key)
-        return None if a is None or b is None else abs(b - a)
-    return {"steps": gap("steps"), "walk_minutes": gap("walk_minutes"), "heel_strike_pct": gap("heel_strike_pct")}
+        if a is None or b is None:
+            return {"value": None, "direction": None}
+        return {"value": abs(b - a), "direction": "up" if b > a else "down" if b < a else "same"}
+    return {"steps": item("steps"), "walk_minutes": item("walk_minutes"), "heel_strike_pct": item("heel_strike_pct")}
 
 
 @router.get("/api/participants/{participant_id}/analysis/daily")

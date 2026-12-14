@@ -134,13 +134,35 @@ def _day_parts(day: dict) -> str:
     return ", ".join(parts)
 
 
+# 비교 방향 표현: 앞 날짜보다 뒤 날짜가 (up) 늘었어요 / (down) 줄었어요 / (same) 같았어요
+COMPARE_ITEMS = (  # (diff 키, 문구)  달라진 항목은 이 순서로 최대 2개만 씁니다
+    ("steps", "걸음 수가 {value:,}걸음 {word}"),
+    ("walk_minutes", "걷는 시간이 {value}분 {word}"),
+    ("heel_strike_pct", "먼저 닿는 곳이 {value}%p {word}"),
+)
+COMPARE_DIRECTION_WORD = {"up": "늘었", "down": "줄었"}
+COMPARE_ALL_SAME = "{a}과 {b}은 모두 같았어요."
+COMPARE_REST_SAME = "나머지는 같았어요"
+COMPARE_MAX_ITEMS = 2
+
+
 def summary_compare_lines(facts: dict) -> list[str]:
     first, second = facts["days"]
-    minutes = 0
-    if first.get("walk_minutes") is not None and second.get("walk_minutes") is not None:
-        minutes = second["walk_minutes"] - first["walk_minutes"]
-    return [amount_headline(first["label"], second["label"], minutes, second["steps"] - first["steps"]),
-            safe(SUMMARY_TOMORROW)]
+    a, b = first["label"], second["label"]
+    changed = [(template, facts["diff"][key]) for key, template in COMPARE_ITEMS
+               if facts["diff"][key]["direction"] in COMPARE_DIRECTION_WORD]
+    unchanged = [key for key, _ in COMPARE_ITEMS if facts["diff"][key]["direction"] == "same"]
+    if not changed:
+        return [safe(COMPARE_ALL_SAME.format(a=a, b=b)), safe(SUMMARY_TOMORROW)]
+    stems = [template.format(value=item["value"], word=COMPARE_DIRECTION_WORD[item["direction"]])
+             for template, item in changed[:COMPARE_MAX_ITEMS]]
+    # 같은 항목은 숫자 없이 "나머지는 같았어요"로 묶습니다 (달라진 항목이 3개면 2개만 쓰므로 묶지 않음)
+    unknown = any(facts["diff"][key]["direction"] is None for key, _ in COMPARE_ITEMS)  # 비교할 값이 없는 항목이 있으면 묶지 않음
+    if unchanged and not unknown and len(changed) <= COMPARE_MAX_ITEMS:
+        pieces = [stem + "고" for stem in stems] + [COMPARE_REST_SAME]
+    else:
+        pieces = [stem + "고" for stem in stems[:-1]] + [stems[-1] + "어요"]
+    return [safe(f"{a}보다 {b}에는 {', '.join(pieces)}."), safe(SUMMARY_TOMORROW)]
 
 
 def summary_daily_lines(facts: dict) -> list[str]:

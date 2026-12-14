@@ -27,7 +27,7 @@
     "min_days": 3
   },
   "ai": {
-    "prompt_version": "2026-12-14.3",
+    "prompt_version": "2026-12-14.4",
     "timeout_sec": 5,
     "max_chars": 120,
     "cooldown_sec": 300,
