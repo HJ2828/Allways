@@ -11,17 +11,19 @@ const FEET = [
 // 지금 발이 닿는 모습 (Figma "지금 발이 닿는 모습 · 시연")
 // footContact: { left, right } 발이 땅에 닿아 있으면 true
 // 닿은 발: 초록 바탕 원 + 서 있는 깔창, 들린 발: 회색 바탕 원 + 닿지 않은 깔창
-function FootContactCard({ footContact }) {
+function FootContactCard({ footContact, live = false }) {
   const [feetRef, inView] = useInView(0.5, '0px 0px -150px 0px');
   return (
-    <Card className={styles.card}>
-      <h3 className={styles.title}>지금 발이 닿는 모습</h3>
+    <Card className={live ? `${styles.card} ${styles.live}` : styles.card}>
+      {!live && <h3 className={styles.title}>지금 발이 닿는 모습</h3>}
       <div ref={feetRef} className={styles.feet}>
         {FEET.map(({ side, label }) => {
           const touching = Boolean(footContact[side]);
           return (
             <div key={side} className={styles.foot}>
-              <div className={`${styles.picture} ${side === 'left' && touching && inView ? styles.leftContact : ''}`}>
+              <div
+                className={`${styles.picture} ${side === 'left' && touching && inView ? styles.leftContact : ''}`}
+              >
                 <span
                   className={
                     touching
@@ -47,8 +49,12 @@ function FootContactCard({ footContact }) {
           );
         })}
       </div>
-      <p className={styles.note}>발이 닿으면 해당 인솔을 강조해요.</p>
-      <p className={styles.small}>실제 센서 연동 전</p>
+      <p className={styles.note}>
+        {live
+          ? '발이 닿는 부분을 표시하고 있어요.'
+          : '발이 닿으면 해당 인솔을 강조해요.'}
+      </p>
+      {!live && <p className={styles.small}>실제 센서 연동 전</p>}
     </Card>
   );
 }

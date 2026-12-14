@@ -95,6 +95,26 @@
     float 2.6s ease-in-out 700ms infinite;
 }
 
+.lost .fish {
+  animation: escape 650ms ease-in 200ms both;
+}
+
+.lost .name {
+  font-size: var(--font-title-size);
+  line-height: var(--font-title-line);
+}
+
+@keyframes escape {
+  from {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-70%, 100%) scale(0.35);
+  }
+}
+
 /* ── 정보 카드 ── */
 .card {
   position: absolute;
@@ -275,6 +295,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .lost .fish {
+    animation: none;
+    opacity: 0;
+  }
+
   .rays,
   .glow,
   .confetti,

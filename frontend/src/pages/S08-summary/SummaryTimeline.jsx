@@ -1,23 +1,22 @@
 import daylightArc from '../../assets/jiwonmarch-design/s08/daylight-arc.svg?raw';
+import HourlyActivityChart from '../../components/HourlyActivityChart.jsx';
 import { useInView } from './useInView.js';
 import styles from './SummaryPage.module.css';
 
-const PERIODS = [
-  { label: '아침', minutes: 12 },
-  { label: '낮', minutes: 12 },
-  { label: '저녁', minutes: 18 },
-];
-
-function SummaryTimeline({ minutesByTwoHours }) {
+export default function SummaryTimeline({ hourlyActivity }) {
   const [timelineRef, visible] = useInView(0.35);
-
-  const max = Math.max(...minutesByTwoHours, 1);
-  const ariaDescription = minutesByTwoHours
-    .map((minutes, index) =>
-      minutes ? `${index * 2}시부터 ${minutes}분` : null,
-    )
-    .filter(Boolean)
-    .join(', ');
+  const periods = [
+    { label: '아침', from: 0, to: 12 },
+    { label: '낮', from: 12, to: 18 },
+    { label: '저녁', from: 18, to: 24 },
+  ].map((period) => ({
+    ...period,
+    minutes: hourlyActivity
+      .filter(
+        (slot) => slot.fromHour >= period.from && slot.fromHour < period.to,
+      )
+      .reduce((sum, slot) => sum + slot.walkMinutes, 0),
+  }));
 
   return (
     <section
@@ -32,7 +31,7 @@ function SummaryTimeline({ minutesByTwoHours }) {
           dangerouslySetInnerHTML={{ __html: daylightArc }}
         />
         <div className={styles.periods}>
-          {PERIODS.map((period) => (
+          {periods.map((period) => (
             <div key={period.label}>
               <span>{period.label}</span>
               <strong>{period.minutes}분</strong>
@@ -40,26 +39,9 @@ function SummaryTimeline({ minutesByTwoHours }) {
           ))}
         </div>
       </div>
-
-      <div
-        className={`${styles.bars} ${visible ? styles.barsVisible : ''}`}
-        role="img"
-        aria-label={`2시간 단위 걷기 시간. ${ariaDescription}`}
-      >
-        {minutesByTwoHours.map((minutes, index) => (
-          <span
-            key={`${index}-${minutes}`}
-            className={`${styles.bar} ${minutes === 0 ? styles.emptyBar : ''}`}
-            style={{
-              '--bar-ratio': minutes / max,
-              '--bar-delay': `${900 + index * 50}ms`,
-            }}
-          />
-        ))}
+      <div className={styles.hourlyChart}>
+        <HourlyActivityChart slots={hourlyActivity} variant="report" />
       </div>
-      <p className={styles.timelineCaption}>2시간 단위 걷기 시간 · 시연 예시</p>
     </section>
   );
 }
-
-export default SummaryTimeline;

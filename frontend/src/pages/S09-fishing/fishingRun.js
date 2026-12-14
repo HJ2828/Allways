@@ -52,7 +52,10 @@ export function catchFish(game, run) {
     ? [...run.foundFishIds, fish.id]
     : run.foundFishIds;
   const record = { fishId: fish.id, isNew, dexCount: foundFishIds.length };
-  return { run: { foundFishIds, catches: [...run.catches, record] }, record };
+  return {
+    run: { ...run, foundFishIds, catches: [...run.catches, record] },
+    record,
+  };
 }
 
 // 주소로 바로 들어왔을 때 보여 줄 예시 판: 처음부터 count마리를 잡은 상태

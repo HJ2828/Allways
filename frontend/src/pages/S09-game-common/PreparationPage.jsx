@@ -1,7 +1,6 @@
 import { useNavigate, useSearchParams } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
 import AppBar from '../../components/AppBar.jsx';
-import InsoleIndicator from '../../components/InsoleIndicator.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
 import Card from '../../components/Card.jsx';
@@ -58,7 +57,7 @@ export default function PreparationPage({ screenState }) {
   return (
     <div className={styles.viewport}>
       <HeroGradient variant="morning-light">
-        <AppBar title="게임" right={<InsoleIndicator time="방금 전" />} />
+        <AppBar title="게임" />
         {greeting ? (
           <>
             <main className={styles.greeting}>
@@ -175,8 +174,8 @@ function Measurement({ step, onSuccess }) {
                 >
                   <span
                     style={{
-                      width: `calc(var(--prep-beat-inner) * ${beat.scale})`,
-                      height: `calc(var(--prep-beat-inner) * ${beat.scale})`,
+                      width: `calc((var(--prep-beat-size) - var(--prep-beat-border) * 2) * ${beat.scale})`,
+                      height: `calc((var(--prep-beat-size) - var(--prep-beat-border) * 2) * ${beat.scale})`,
                     }}
                   />
                 </div>

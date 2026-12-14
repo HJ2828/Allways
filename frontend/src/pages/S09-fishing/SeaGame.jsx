@@ -11,6 +11,7 @@ import FootGuide from './FootGuide.jsx';
 import SeaScene from './SeaScene.jsx';
 import TodaySea from './TodaySea.jsx';
 import { useFootPartHold } from './useFootPartHold.js';
+import { REEL_IDLE_LIMIT_MS } from './holdClock.js';
 import styles from './SeaGame.module.css';
 
 // 던지는 연출 길이(ms). SeaGame.module.css의 던지기 애니메이션 시간과 맞춥니다.
@@ -70,6 +71,7 @@ function SeaGame({
   game,
   foundFishIds,
   onPhaseDone,
+  onFishLost,
   onStop,
   onCollection,
 }) {
@@ -81,7 +83,7 @@ function SeaGame({
   });
   const finish = (done) => onDoneRef.current?.(done);
 
-  const { holding, elapsed, progress, press } = useFootPartHold({
+  const { holding, elapsed, remaining, progress, press } = useFootPartHold({
     part: config.part,
     // 기다리기는 누르고 있는지만 봄 (입질은 시간이 지나면 옴)
     duration:
@@ -89,6 +91,8 @@ function SeaGame({
         ? game.holdMs
         : Infinity,
     resetKey: phase,
+    idleLimit: phase === 'reel' ? REEL_IDLE_LIMIT_MS : Infinity,
+    onExpire: onFishLost,
     onComplete: () => {
       if (phase === 'cast') setThrown(true);
       else finish(phase);
@@ -232,8 +236,9 @@ function SeaGame({
             />
           </div>
           <p className={styles.tugCaption}>
-            뒤꿈치를 계속 누르고 있어요 · {formatSeconds(elapsed)} /{' '}
-            {formatSeconds(game.holdMs)}
+            남은 시간 {formatSeconds(remaining)}
+            <br />
+            뒤꿈치를 누르면 시간이 줄지 않아요
           </p>
         </section>
       )}

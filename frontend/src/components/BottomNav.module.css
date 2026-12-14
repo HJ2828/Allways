@@ -17,18 +17,82 @@
 }
 
 .tab {
+  position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-md) var(--spacing-sm);
+  gap: calc(var(--spacing-2xs) / 2);
   border-radius: var(--radius-tab);
   font-family: var(--font-family);
-  font-size: var(--font-label-size);
-  font-weight: var(--font-label-weight);
-  line-height: var(--font-label-line);
+  font-size: var(--font-caption-size);
+  font-weight: var(--font-caption-weight);
+  line-height: var(--font-caption-line);
   color: var(--color-text-secondary);
   text-decoration: none;
+}
+
+.icon,
+.gameIcon {
+  inline-size: var(--spacing-2xl);
+  block-size: var(--spacing-2xl);
+  flex: none;
+  mask-position: center;
+  mask-repeat: no-repeat;
+}
+
+.icon,
+.gameIcon::before,
+.gameCross::before,
+.gameCross::after {
+  background-color: currentColor;
+}
+
+/* 24×24 Figma 게임패드 안의 원본 벡터 위치 */
+.gameIcon {
+  position: relative;
+}
+
+.gameIcon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask:
+    url('../assets/icons/nav-game-shape.svg') center calc(50% + 0.43px) no-repeat,
+    url('../assets/icons/nav-game-dot.svg') 17px 8.98px no-repeat,
+    url('../assets/icons/nav-game-dot.svg') 15px 11.98px no-repeat;
+}
+
+.gameCross,
+.gameCross::before {
+  position: absolute;
+  inline-size: 5.2px;
+  block-size: 1.2px;
+}
+
+.gameCross {
+  left: 5.4px;
+  top: 10.88px;
+}
+
+.gameCross::before {
+  content: '';
+  inset: 0;
+  transform: rotate(90deg);
+  mask: url('../assets/icons/nav-game-vertical.svg') center no-repeat;
+}
+
+.gameCross::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask: url('../assets/icons/nav-game-horizontal.svg') center no-repeat;
+}
+
+.badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: var(--spacing-xs);
 }
 
 .active {

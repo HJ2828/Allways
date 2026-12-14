@@ -1,6 +1,45 @@
 // S-02 센서 보정 화면의 가짜 데이터
 // 화면에서 직접 import하지 않습니다. api/calibration.js를 통해 읽습니다. (AGENTS.md F9)
 
+/** @type {import('../api/types.js').CalibrationSensitivity[]} */
+export const calibrationSensitivities = [
+  {
+    id: 'low',
+    label: '약함',
+    value: 25,
+    message: '기본 감도예요',
+    guidance: ['일상적인 움직임을 인식하기 위한', '기본 설정이에요.'],
+    warning: {
+      message: '감도가 낮아요',
+      guidance: [
+        '감도가 너무 낮으면 가벼운 움직임이',
+        '인식되지 않을 수 있어요.',
+      ],
+    },
+  },
+  {
+    id: 'normal',
+    label: '기본',
+    value: 50,
+    message: '기본 감도예요',
+    guidance: ['일상적인 움직임을 인식하기 위한', '기본 설정이에요.'],
+  },
+  {
+    id: 'high',
+    label: '강함',
+    value: 75,
+    message: '기본 감도예요',
+    guidance: ['일상적인 움직임을 인식하기 위한', '기본 설정이에요.'],
+    warning: {
+      message: '감도가 높아요',
+      guidance: [
+        '감도가 너무 높으면 작은 움직임도',
+        '걸음으로 인식될 수 있어요.',
+      ],
+    },
+  },
+];
+
 /** @type {import('../api/types.js').CalibrationOverviewRow[]} */
 export const calibrationOverview = [
   // Figma "S-02 · 센서 보정" › "보정 단계" 카드. 번호는 화면이 동그라미로 붙입니다 (S-12 구성).

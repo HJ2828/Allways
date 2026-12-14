@@ -57,12 +57,12 @@ test('동시에 두 발을 내리는 동작은 한 회로 센다', () => {
 test('박자 밖 입력, 한 박자에 여러 입력은 성공 횟수를 늘리지 않는다', () => {
   let s = release(press(createMeasurement(3), 'left', 100), 'left', 200);
   assert.equal(s.count, 0);
-  s = release(press(s, 'right', 1610), 'right', 1620);
-  s = release(press(s, 'right', 1630), 'right', 1640);
+  s = release(press(s, 'right', 2010), 'right', 2020);
+  s = release(press(s, 'right', 2030), 'right', 2040);
   assert.equal(s.count, 1);
 });
 test('다섯 번 이상 박자를 놓쳐도 완료 횟수를 유지하며 기다린다', () => {
-  let s = release(press(createMeasurement(3), 'left', 1610), 'left', 1620);
+  let s = release(press(createMeasurement(3), 'left', 2010), 'left', 2020);
   s = tick(s, 300000);
   assert.equal(s.status, 'active');
   assert.equal(s.count, 1);
@@ -79,33 +79,39 @@ test('첫 원은 화면 진입 즉시 0부터 2초 동안 커진다', () => {
   assert.equal(getBeat(0).growing, true);
   assert.equal(getBeat(1000).scale, 0.5);
   assert.equal(getBeat(2000).growing, false);
-  assert.equal(getBeat(2000).scale, 0);
+  assert.equal(getBeat(2000).scale, 1);
+  assert.equal(getBeat(2200).scale, 1);
+  assert.equal(getBeat(2201).scale, 0);
   assert.equal(getBeat(2999).growing, false);
   assert.equal(getBeat(3000).scale, 0);
   assert.equal(getBeat(4000).scale, 0.5);
 });
 
-test('두 번째와 세 번째 원도 1초 쉬고 같은 속도로 커지며 한 번씩만 성공한다', () => {
+test('두 번째와 세 번째 원도 같은 도달 시점에 한 번씩만 성공한다', () => {
   let s = createMeasurement(3);
   for (let cycle = 0; cycle < 3; cycle += 1) {
     const start = cycle * 3000;
     assert.equal(getBeat(start).scale, 0);
     assert.equal(getBeat(start + 1000).scale, 0.5);
-    s = press(s, 'left', start + 1500);
+    s = press(s, 'left', start + 2000);
     assert.equal(s.count, cycle + 1);
-    s = release(s, 'left', start + 1600);
+    s = release(s, 'left', start + 2100);
   }
   assert.equal(s.status, 'success');
 });
 
-test('성공 구간은 원 최대 크기의 70% 이상인 1400~1999ms뿐이다', () => {
+test('점선 도달 전후 200ms인 1800~2200ms에서만 성공한다', () => {
   for (const [at, expected] of [
     [0, false],
     [1399, false],
-    [1400, true],
+    [1400, false],
+    [1799, false],
+    [1800, true],
     [1999, true],
     [1000, false],
-    [2000, false],
+    [2000, true],
+    [2200, true],
+    [2201, false],
     [4800, true],
     [5700, false],
   ]) {
@@ -115,6 +121,17 @@ test('성공 구간은 원 최대 크기의 70% 이상인 1400~1999ms뿐이다',
       expected ? 1 : 0,
     );
   }
+});
+
+test('소리 신호는 조기 허용 구간이 아닌 점선 도달 시점부터 발생한다', () => {
+  assert.equal(getBeat(1800).canHit, true);
+  assert.equal(getBeat(1800).cueDue, false);
+  assert.equal(getBeat(1999).cueDue, false);
+  assert.equal(getBeat(2000).cueDue, true);
+  assert.equal(getBeat(2000).scale, 1);
+  assert.equal(getBeat(2200).cueDue, true);
+  assert.equal(getBeat(2201).cueDue, false);
+  assert.equal(getBeat(5000).cueDue, true);
 });
 
 test('일찍 누른 키를 성공 구간에 떼거나 계속 누르고 있어도 성공하지 않는다', () => {
