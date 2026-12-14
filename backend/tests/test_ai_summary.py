@@ -1,7 +1,9 @@
 """AI 요약 (FR-AD-504~506, NFR-TS-019·020, NFR-DE-004). OpenAI 클라이언트는 가짜라 네트워크를 쓰지 않습니다."""
 import json
 import logging
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -94,14 +96,15 @@ def test_normal_llm_summary_is_saved_and_payload_has_only_aggregates(seeded, db,
     summary = get_summary(seeded)
     assert set(summary) == {"text_lines", "source", "prompt_version", "created_at"}
     assert summary["source"] == "llm" and summary["text_lines"] == GOOD_COMPARE.split("\n")
-    assert summary["prompt_version"] == "2026-12-14.1"
+    assert summary["prompt_version"] == ai_summary.ai_rules()["prompt_version"] == "2026-12-14.3"
     saved = stored(db, seeded)
     assert [(r["kind"], r["source"], r["fallback_reason"], r["model"]) for r in saved] == [
         ("compare", "llm", None, "test-model")]
 
     call = fake.calls[0]
     assert len(fake.calls) == 1 and call["model"] == "test-model" and call["store"] is False
-    assert call["max_completion_tokens"] == 600 and "reasoning_effort" not in call  # config 값 (추론 강도는 비어 있으면 안 보냄)
+    assert call["max_completion_tokens"] == ai_summary.ai_rules()["max_completion_tokens"] == 300  # config 값
+    assert call["reasoning_effort"] == ai_summary.ai_rules()["reasoning_effort"] == "none"
     sent = json.dumps(call, ensure_ascii=False)
     assert seeded[3] not in sent and "participant" not in sent and "session" not in sent
     facts = json.loads(call["messages"][1]["content"])
@@ -130,6 +133,12 @@ def test_reasoning_effort_is_sent_only_when_configured(seeded, llm):
     fake = llm(FakeClient(GOOD_COMPARE), reasoning_effort="low", max_completion_tokens=321)
     get_summary(seeded)
     assert fake.calls[0]["reasoning_effort"] == "low" and fake.calls[0]["max_completion_tokens"] == 321
+
+
+def test_reasoning_effort_is_omitted_when_empty(seeded, llm):
+    fake = llm(FakeClient(GOOD_COMPARE), reasoning_effort=None)
+    get_summary(seeded)
+    assert "reasoning_effort" not in fake.calls[0]
 
 
 # ---------------------------------------------------------------- 검증 → 규칙 문장
@@ -198,6 +207,137 @@ def test_not_comparable_day_does_not_call_ai(seeded, db, llm):
     summary = get_summary(seeded, DAY_A, DAY_C)  # C는 좌우 10걸음 (40 미만)
     assert summary["source"] == "template" and summary["text_lines"][0] == sentences.SUMMARY_COLLECTING
     assert fake.calls == [] and stored(db, seeded) == []
+
+
+# ---------------------------------------------------------------- A: 시간 초과는 HTTP 요청 자체를 끊음
+@pytest.mark.parametrize("total", [0.2, 1, 5, 10])
+def test_http_timeout_phases_never_add_up_past_the_total(total):
+    t = ai_summary.http_timeout(total)
+    assert t.pool + t.connect + t.write + t.read <= total + 1e-9 and t.read > 0
+
+
+def test_http_timeout_for_five_seconds_is_pool_connect_write_read():
+    t = ai_summary.http_timeout(5)
+    assert (t.pool, t.connect, t.write, t.read) == pytest.approx((0.1, 0.6, 0.3, 4.0))
+
+
+def test_sdk_request_is_cut_by_the_http_timeout_without_retry():
+    """로컬 가짜 서버가 응답을 4초 늦춰도 SDK 요청은 제한(1초) 근처에서 끊기고, 재시도 없이 요청 1건만 갑니다."""
+    import openai
+    hits = []
+
+    class Slow(BaseHTTPRequestHandler):
+        def do_POST(self):
+            hits.append(time.monotonic())
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            time.sleep(4)
+            try:
+                self.send_response(200)
+                self.end_headers()
+            except OSError:
+                pass
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        client = ai_summary.build_client("test-key", 1.0, base_url=f"http://127.0.0.1:{server.server_address[1]}/v1")
+        started = time.monotonic()
+        with pytest.raises(openai.APITimeoutError):
+            client.chat.completions.create(model="m", messages=[{"role": "user", "content": "x"}])
+        assert time.monotonic() - started < 1.6  # 읽기 상한 약 0.7초 + 연결·쓰기 여유
+        time.sleep(0.3)
+        assert len(hits) == 1  # max_retries=0
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_late_result_after_timeout_is_not_saved_or_mixed_into_the_next_request(seeded, db, llm):
+    late = GOOD_COMPARE.replace("내일도 편하게", "내일은 쉬어 가며")
+    llm(FakeClient(late, delay=0.6), timeout_sec=0.2)
+    first = get_summary(seeded)
+    assert first["source"] == "template"
+    time.sleep(0.8)  # 늦은 결과가 도착할 시간을 줌
+    assert stored(db, seeded) == []  # 늦게 온 결과는 저장되지 않음
+    llm(FakeClient(GOOD_COMPARE))  # 다음 요청
+    second = get_summary(seeded)
+    assert second["source"] == "llm" and second["text_lines"] == GOOD_COMPARE.split("\n")  # 늦은 문장이 섞이지 않음
+    saved = stored(db, seeded)
+    assert len(saved) == 1 and saved[0]["summary_text"] == GOOD_COMPARE
+    assert ai_summary._fallbacks["timeout"] == 1 and not ai_summary.breaker_open()  # 늦은 완료가 상태를 바꾸지 않음
+
+
+def test_prompt_rules_for_difference_and_line_layout():
+    prompt = ai_summary.SYSTEM_PROMPT.format(lines_rule=ai_summary.LINES_RULE["compare"], max_chars=120)
+    assert "빼서" not in prompt
+    assert "차이는 diff에 있는 값만 씁니다. 그 밖의 차이·합·평균은 계산하지 않습니다." in prompt
+    assert "2줄은 숫자 없는 내일 걷기 제안 한 문장만" in prompt and "수치는 모두 이 줄에" in prompt
+    assert "수치 문장 1개와 숫자 없는 짧은 안내 1개" in ai_summary.LINES_RULE["home"]
+    assert "수치는 모두 이 줄에" in ai_summary.LINES_RULE["daily"]
+
+
+# ---------------------------------------------------------------- C: 검사 코드
+def test_suggestion_line_with_a_number_is_format(seeded, db, llm):
+    llm(FakeClient(GOOD_COMPARE.replace("내일도 편하게", "내일도 3분 동안 편하게")))  # 3은 입력에 있는 숫자지만 제안에는 쓰지 않음
+    assert get_summary(seeded)["source"] == "template"
+    assert [r["fallback_reason"] for r in stored(db, seeded)] == ["format"]
+
+
+def test_home_only_the_last_sentence_is_checked_for_numbers():
+    facts = {"kind": "home", "day": {"label": "12월 3일", "steps": 5000, "walk_minutes": 40}}
+    ok, reason = ai_summary.validate("home", "12월 3일에는 5,000걸음, 40분 걸었어요. 오늘도 편하게 걸어 보세요.", facts)
+    assert ok, reason
+    for text in ("12월 3일에는 5,000걸음 걸었어요. 오늘도 40분 걸어 보세요.",    # 안내 문장에 숫자
+                 "12월 3일에는 5,000걸음 걸었어요. 오늘도 12월 3일처럼 걸어 보세요."):
+        assert ai_summary.validate("home", text, facts) == (None, "format")
+    # 수치 문장이 여러 개여도 마지막 문장만 숫자 없으면 통과
+    assert ai_summary.validate("home", "12월 3일에 5,000걸음을 걸었어요. 걸은 시간은 40분이에요. 오늘도 편하게 걸어 보세요.", facts)[0]
+
+
+def test_home_suggestion_after_first_sentence_with_a_number_is_format():
+    facts = {"kind": "home", "day": FACTS["days"][0]}
+    ok, _ = ai_summary.validate("home", "12월 3일에는 5,000걸음 걸었어요. 오늘도 편하게 걸어 보세요.", facts)
+    assert ok
+    lines, reason = ai_summary.validate("home", "12월 3일에는 5,000걸음 걸었어요. 오늘도 40분 걸어 보세요.", facts)
+    assert lines is None and reason == "format"
+
+
+def test_stride_word_is_format_not_banned_word(seeded, db, llm):
+    llm(FakeClient(GOOD_COMPARE.replace("덜 걸었어요", "덜 걸었고 보폭 간격은 0.5초예요")))
+    assert get_summary(seeded)["source"] == "template"
+    assert [r["fallback_reason"] for r in stored(db, seeded)] == ["format"]
+
+
+def test_percent_without_p_is_format():
+    wrong, reason = ai_summary.validate("compare", "뒤꿈치 착지가 1% 높았어요." + SECOND, FACTS)  # 1은 diff(%p)
+    assert wrong is None and reason == "format"
+    right, _ = ai_summary.validate("compare", "뒤꿈치 착지가 1%p 높았어요." + SECOND, FACTS)
+    assert right
+    lines, reason = ai_summary.validate("compare", "걷기 시간이 23% 늘었어요." + SECOND, FACTS)  # %는 뒤꿈치 비율에만
+    assert lines is None and reason == "format"
+    ok, _ = ai_summary.validate("compare", "뒤꿈치 착지는 72%예요." + SECOND, FACTS)  # 실제 비율은 %로 씀
+    assert ok
+    # diff와 같은 값이 실제 비율이기도 하면(애매하면) 막지 않음
+    both = {"days": [{**FACTS["days"][0], "heel_strike_pct": 50}, {**FACTS["days"][1], "heel_strike_pct": 51}],
+            "diff": {**FACTS["diff"], "heel_strike_pct": 1}}
+    assert ai_summary.validate("compare", "뒤꿈치 착지는 50%에서 51%였어요." + SECOND, both)[0]
+
+
+def test_period_is_added_by_code_before_saving(seeded, db, llm):
+    llm(FakeClient(GOOD_COMPARE.replace("걸었어요.", "걸었어요").replace("보세요.", "보세요")))
+    summary = get_summary(seeded)
+    assert summary["source"] == "llm" and all(line.endswith(".") for line in summary["text_lines"])
+    assert stored(db, seeded)[0]["summary_text"] == GOOD_COMPARE
+
+
+def test_period_added_line_must_still_fit_the_length_limit():
+    line = "가" * 120  # 120자에 마침표를 붙이면 121자 → 길이 위반
+    lines, reason = ai_summary.validate("compare", line + "\n내일도 걸어 보세요", FACTS)
+    assert lines is None and reason == "format"
 
 
 # ---------------------------------------------------------------- 서킷 브레이커
@@ -277,6 +417,8 @@ def test_daily_route_calls_ai_once_per_kind(seeded, db, llm):
     assert kinds == ["daily", "home"] and sorted(r["kind"] for r in stored(db, seeded)) == ["daily", "home"]
     facts = json.loads(fake.calls[0]["messages"][1]["content"])
     assert set(facts) == {"kind", "day"} and facts["day"]["steps"] == 400  # 과거 날짜라 평소 비교 문장 없음
+    home_facts = json.loads(fake.calls[1]["messages"][1]["content"])
+    assert home_facts == {"kind": "home", "day": {"label": label(DAY_B), "steps": 400, "walk_minutes": 3}}  # 날짜·걸음·분만
     client.get(url, headers=operator, params={"date": DAY_B.isoformat(), "kind": "daily"})  # 캐시
     assert len(fake.calls) == 2
 
@@ -359,9 +501,20 @@ def test_templates_pass_their_own_checks():
                   sentences.summary_home_line({"day": FACTS["days"][0]})):
         text = " ".join(lines)
         assert sentences.is_allowed(text) and not any(w in text for w in ai_summary.EXTRA_BANNED)
-        assert all(len(line) <= 120 for line in lines)
+        assert all(len(line) <= 120 and line.endswith(".") for line in lines)  # 마침표로 끝남
+        assert "보폭" not in text
+    assert not any(ch.isdigit() for ch in sentences.summary_compare_lines(FACTS)[-1])  # 제안 줄에 숫자 없음
+    assert not any(ch.isdigit() for ch in sentences.summary_daily_lines({"day": FACTS["days"][0]})[-1])
+    for kind in ("compare", "daily", "home"):
+        assert all(line.endswith(".") for line in sentences.summary_collecting_lines(kind))
     ok, reason = ai_summary.validate("compare", "\n".join(sentences.summary_compare_lines(FACTS)), FACTS)
     assert ok and reason is None
+
+
+def test_home_template_uses_only_date_steps_and_minutes():
+    day = {"label": "12월 3일", "steps": 5000, "walk_minutes": 40}
+    assert sentences.summary_home_line({"day": day}) == ["12월 3일에는 5,000걸음, 40분 걸었어요."]
+    assert sentences.summary_home_line({"day": {**day, "walk_minutes": None}}) == ["12월 3일에는 5,000걸음 걸었어요."]
 
 
 def test_input_hash_is_stable_regardless_of_key_order():

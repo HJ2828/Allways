@@ -154,6 +154,9 @@ try:
         print("Empty v5.5 rollback dropped the 3 tables and v5.5 re-applied cleanly")
         again=subprocess.run([sys.executable,"-m","pytest","-q","-p","no:cacheprovider","tests/test_ai_schema_v55.py"],env=env)
         assert again.returncode==0,"v5.5 schema tests failed after re-apply"
+        if os.environ.get("ALLWAYS_REAL_OPENAI")=="1":  # 수동: backend/.env의 키·모델로 실제 OpenAI를 부르는 확인 (비용 발생)
+            real=subprocess.run([sys.executable,"-m","pytest","-q","-s","-p","no:cacheprovider","tests/manual_real_openai.py"],env={**env,"ALLWAYS_REAL_OPENAI":"1"})
+            assert real.returncode==0,"manual real OpenAI check failed"
         env["SUPABASE_URL"] = ""
         env["SUPABASE_PUBLISHABLE_KEY"] = ""
         with socket.socket() as listener:
