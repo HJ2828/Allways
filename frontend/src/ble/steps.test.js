@@ -164,7 +164,7 @@ test('연결 직후 1.5초는 기준선만 모으고 걸음으로 세지 않음'
 });
 
 // ── 실제 걸음 20초 구간 (회귀 시험) ────────────────────────────────────────────
-// 실제 기록의 20초 구간에서 가명·시각·가속도·자이로를 지우고 압력 값을 10 단위로 어림한 작은 고정 데이터입니다.
+// 실제 기록의 20초 구간에서 가명·시각·가속도를 지우고 압력 값을 10 단위, 회전 크기를 5 단위로 어림한 작은 고정 데이터입니다.
 // 정확한 걸음 수를 맞추는 시험이 아니라, 판정이 실제 걸음 모양에서 크게 어긋나지 않는지 범위로 확인합니다.
 const fixture = JSON.parse(
   readFileSync(new URL('./fixtures/walk20s.json', import.meta.url), 'utf-8'),
@@ -180,7 +180,7 @@ for (const side of ['left', 'right']) {
       fmt: 2,
       p,
       acc: [0, 0, 0],
-      gyr: [0, 0, 0],
+      gyr: [fixture.gyr[side][i], 0, 0], // 회전 크기만 (방향은 지움)
     }));
     const detector = createStepDetector(side);
     const steps = [];
@@ -205,3 +205,34 @@ for (const side of ['left', 'right']) {
     );
   });
 }
+
+// 제자리 체중 이동: 압력만 1.4초 주기로 흔들리고 회전은 0 → 걸음 0
+function sway(gyro) {
+  const samples = [];
+  for (let i = 0; i < 3000; i++) {
+    const phase = (i % 140) / 140;
+    const on = phase < 0.55;
+    samples.push({
+      side: 'left',
+      tsMs: 1700000000000 + i * 10,
+      seq: i,
+      fmt: 2,
+      p: on ? [3200, 3000, 3000] : [800, 1000, 1000],
+      acc: [0, 0, 0],
+      gyr: [gyro, 0, 0],
+    });
+  }
+  return samples;
+}
+
+test('압력만 흔들리고 회전이 0인 30초는 걸음으로 세지 않음', () => {
+  const detector = createStepDetector('left');
+  const steps = [...detector.push(sway(0), 0), ...detector.interrupt()];
+  assert.equal(steps.length, 0);
+});
+
+test('같은 압력 흔들림이라도 회전이 기준 이상이면 걸음으로 셈', () => {
+  const detector = createStepDetector('left');
+  const steps = [...detector.push(sway(100), 0), ...detector.interrupt()];
+  assert.ok(steps.length > 10, `걸음 ${steps.length}`);
+});

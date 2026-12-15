@@ -30,7 +30,7 @@ const mkSample = (i, p) => ({
   fmt: 2,
   p,
   acc: [0, 0, 0],
-  gyr: [0, 0, 0],
+  gyr: [p.some(Boolean) ? 0 : 100, 0, 0], // 발이 떠 있을 때만 회전
 });
 // 한 걸음: 0.3초 비어 있음 → 뒤꿈치 → 앞발 → 떨어짐 → 0.3초 비어 있음
 function step() {
