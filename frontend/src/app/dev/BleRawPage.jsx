@@ -5,7 +5,9 @@ import { currentParticipant, flushRecording } from '../../ble/recording.js';
 import { exportCsv, listDates, storageEstimate } from '../../ble/store.js';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
+import { canUploadSteps } from '../../api/syncStatus.js';
 import { useBle } from '../../hooks/useBle.js';
+import { useSyncStatus } from '../../hooks/useSyncStatus.js';
 import styles from './BleRawPage.module.css';
 
 // 개발·시연자 확인용 페이지 (/dev/ble). 실제 서비스 화면이 아닙니다.
@@ -37,6 +39,8 @@ function download(blob, name) {
 
 export default function BleRawPage() {
   const feet = useBle();
+  const sync = useSyncStatus();
+  const upload = canUploadSteps();
   const support = ble.getSupport();
   const [dates, setDates] = useState([]);
   const [date, setDate] = useState('');
@@ -136,6 +140,42 @@ export default function BleRawPage() {
           </Card>
         );
       })}
+      <Card>
+        <b>걸음 판정과 서버 전송</b>
+        <p className={styles.row}>
+          오늘 판정한 걸음 왼발 {sync.steps.left.total}개 · 오른발{' '}
+          {sync.steps.right.total}개
+        </p>
+        <p className={styles.note}>
+          그중 유효한 걸음 왼발 {sync.steps.left.valid}개 · 오른발{' '}
+          {sync.steps.right.valid}개
+        </p>
+        <p className={styles.row}>
+          보낸 배치 {sync.sent}개 · 대기 중 {sync.pending}개
+        </p>
+        <p className={styles.note}>
+          마지막 업로드{' '}
+          {sync.lastUploadAt
+            ? new Date(sync.lastUploadAt).toLocaleTimeString('ko-KR', {
+                hour12: false,
+                timeZone: 'Asia/Seoul',
+              })
+            : '아직 없음'}
+          {sync.rejected > 0 && ` · 서버가 받지 않은 배치 ${sync.rejected}개`}
+        </p>
+        {!upload && (
+          <p className={styles.note}>
+            로그인한 시연자가 아니거나 서버에 연결되지 않아서, 걸음 수만 세고
+            서버로는 보내지 않아요.
+          </p>
+        )}
+        {sync.lastError && upload && (
+          <p role="alert" className={styles.alert}>
+            마지막 전송에 실패했어요 ({sync.lastError}). 연결이 돌아오면 다시
+            보내요.
+          </p>
+        )}
+      </Card>
       <Card>
         <b>날짜별 원시 CSV</b>
         <p className={styles.note}>
