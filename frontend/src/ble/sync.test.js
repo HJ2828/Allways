@@ -147,7 +147,7 @@ test('연결 → 걸음 판정 → 배치 전송: 서버 형식', async () => {
     !JSON.stringify(body).includes('"ts"'),
     '원시 샘플은 들어 있지 않음',
   );
-  assert.equal(s.manager.getSnapshot().steps.left.normal, 3); // 디딘 시간이 정상 범위인 걸음
+  assert.equal(s.manager.getSnapshot().steps.left.total, 3);
   assert.equal(s.manager.getSnapshot().steps.left.valid, 3);
   assert.equal(s.manager.getSnapshot().sent, 1);
   assert.equal(s.manager.getSnapshot().pending, 0);

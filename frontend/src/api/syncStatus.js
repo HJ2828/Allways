@@ -4,8 +4,8 @@ import { getSync, uploadParticipant } from '../ble/start.js';
 const EMPTY = Object.freeze({
   date: null,
   steps: {
-    left: { total: 0, normal: 0, valid: 0 },
-    right: { total: 0, normal: 0, valid: 0 },
+    left: { total: 0, valid: 0 },
+    right: { total: 0, valid: 0 },
   },
   sent: 0,
   duplicates: 0,

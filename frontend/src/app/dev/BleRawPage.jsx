@@ -143,14 +143,14 @@ export default function BleRawPage() {
       <Card>
         <b>걸음 판정과 서버 전송</b>
         <p className={styles.row}>
-          오늘 걸음 왼발 {sync.steps.left.normal}개 · 오른발{' '}
-          {sync.steps.right.normal}개
+          오늘 걸음 왼발 {sync.steps.left.valid}개 · 오른발{' '}
+          {sync.steps.right.valid}개
         </p>
         <p className={styles.note}>
-          디딘 시간이 정상 범위(0.2~2초)인 걸음만 세요. 판정한 걸음은 왼발{' '}
-          {sync.steps.left.total}개 · 오른발 {sync.steps.right.total}개, 그중
-          서버로 보내는 유효한 걸음은 왼발 {sync.steps.left.valid}개 · 오른발{' '}
-          {sync.steps.right.valid}개예요.
+          서버로 보내는 유효한 걸음과 같은 숫자예요(디딘 시간 0.2~2초, 걸음 주기
+          0.6~2.5초, 샘플 유실 없음). 범위 밖이거나 마지막 걸음까지 포함해
+          판정한 걸음은 왼발 {sync.steps.left.total}개 · 오른발{' '}
+          {sync.steps.right.total}개예요.
         </p>
         <p className={styles.row}>
           보낸 배치 {sync.sent}개 · 대기 중 {sync.pending}개
