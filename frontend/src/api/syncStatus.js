@@ -3,7 +3,10 @@ import { getSync, uploadParticipant } from '../ble/start.js';
 // /dev/ble 에서 보여 주는 걸음 판정·서버 전송 현황. 서버 모드가 아니면 걸음 수만 셉니다.
 const EMPTY = Object.freeze({
   date: null,
-  steps: { left: { total: 0, valid: 0 }, right: { total: 0, valid: 0 } },
+  steps: {
+    left: { total: 0, normal: 0, valid: 0 },
+    right: { total: 0, normal: 0, valid: 0 },
+  },
   sent: 0,
   duplicates: 0,
   rejected: 0,

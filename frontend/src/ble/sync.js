@@ -1,5 +1,5 @@
 import { seoulDate } from './dates.js';
-import { R_OHM, SYNC_INTERVAL_MS } from './config.js';
+import { R_OHM, STEP_RULES, SYNC_INTERVAL_MS } from './config.js';
 import { createStepDetector } from './steps.js';
 
 // 걸음 판정 결과를 20초마다(또는 끊길 때) 묶어 서버 API-07(POST /sync)로 보냅니다. 원시값은 보내지 않습니다.
@@ -37,7 +37,11 @@ export function toWireStep(step) {
 
 const emptyStats = (date) => ({
   date,
-  steps: { left: { total: 0, valid: 0 }, right: { total: 0, valid: 0 } },
+  // total 판정한 걸음, normal 디딘 시간이 정상 범위(0.2~2초)인 걸음(화면의 "오늘 걸음"), valid 서버로 보내는 유효 걸음
+  steps: {
+    left: { total: 0, normal: 0, valid: 0 },
+    right: { total: 0, normal: 0, valid: 0 },
+  },
   sent: 0,
   duplicates: 0,
   rejected: 0,
@@ -137,7 +141,10 @@ export function createSyncManager({
     if (!steps.length) return;
     const foot = feet[side];
     for (const step of steps) {
+      const [lo, hi] = STEP_RULES.stanceMs;
       stats.steps[side].total++;
+      if (step.stanceMs != null && step.stanceMs >= lo && step.stanceMs <= hi)
+        stats.steps[side].normal++;
       if (step.isValid) stats.steps[side].valid++;
     }
     if (getParticipant()) foot.buffer.steps.push(...steps.map(toWireStep));

@@ -81,7 +81,7 @@ const walkOf = (n, side = 'left') =>
   makeWave({
     side,
     steps: Array.from({ length: n }, (_, i) => ({
-      at: 500 + i * 1200,
+      at: 2500 + i * 1200,
       stance: 700,
       first: 'heel',
     })),
@@ -135,7 +135,7 @@ test('연결 → 걸음 판정 → 배치 전송: 서버 형식', async () => {
   const [a] = body.steps;
   assert.equal(a.side, 'L');
   assert.equal(a.step_no, 1);
-  assert.equal(a.contact_at, new Date(1700000000500).toISOString());
+  assert.equal(a.contact_at, new Date(1700000002500).toISOString());
   assert.equal(a.stance_ms, 700);
   assert.equal(a.stride_ms, 1200);
   assert.equal(a.swing_ms, 500);
@@ -147,6 +147,8 @@ test('연결 → 걸음 판정 → 배치 전송: 서버 형식', async () => {
     !JSON.stringify(body).includes('"ts"'),
     '원시 샘플은 들어 있지 않음',
   );
+  assert.equal(s.manager.getSnapshot().steps.left.normal, 3); // 디딘 시간이 정상 범위인 걸음
+  assert.equal(s.manager.getSnapshot().steps.left.valid, 3);
   assert.equal(s.manager.getSnapshot().sent, 1);
   assert.equal(s.manager.getSnapshot().pending, 0);
   assert.ok(s.manager.getSnapshot().lastUploadAt);
@@ -181,9 +183,9 @@ test('보내지 못하면 큐에 남고, 재전송은 같은 batch_id와 같은 
 test('같은 연결의 배치는 같은 세션, 끊으면 ended_at이 있는 마지막 배치, 다시 연결하면 새 세션', async () => {
   const s = setup();
   s.setStatus('left', 'connected', INFO);
-  s.emit('left', walkOf(3).slice(0, 300));
+  s.emit('left', walkOf(3).slice(0, 450));
   await s.manager.tick();
-  s.emit('left', walkOf(3).slice(300));
+  s.emit('left', walkOf(3).slice(450));
   s.advance(20000);
   s.setStatus('left', 'disconnected');
   await new Promise((r) => setTimeout(r, 10));
@@ -214,7 +216,7 @@ test('같은 연결의 배치는 같은 세션, 끊으면 ended_at이 있는 마
 test('재연결: gap·reconnect 이벤트, 진행 중이던 걸음은 무효', async () => {
   const s = setup();
   s.setStatus('left', 'connected', INFO);
-  s.emit('left', walkOf(2).slice(0, 80));
+  s.emit('left', walkOf(2).slice(0, 300));
   s.setStatus('left', 'reconnecting');
   s.advance(3000);
   s.setStatus('left', 'connected');
@@ -245,9 +247,9 @@ test('영구 실패(422)는 큐에서 빼고 다음 배치는 계속 보냄', as
     },
   });
   s.setStatus('left', 'connected', INFO);
-  s.emit('left', walkOf(3).slice(0, 250));
+  s.emit('left', walkOf(3).slice(0, 450));
   await s.manager.tick();
-  s.emit('left', walkOf(3).slice(250));
+  s.emit('left', walkOf(3).slice(450));
   await s.manager.tick();
   const snap = s.manager.getSnapshot();
   assert.equal(snap.rejected, 1);
