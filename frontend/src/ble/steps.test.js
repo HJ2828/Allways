@@ -80,9 +80,11 @@ test('샘플 유실이 있는 걸음은 무효, 다른 걸음은 유지', () => 
 test('유효 범위 밖: 너무 짧은 닿음, 너무 긴 간격', () => {
   const short = run(makeWave({ steps: walk('heel', 3, 100) }));
   assert.ok(short.every((s) => !s.isValid)); // stance 100ms < 200ms
-  const slow = run(makeWave({ steps: walk('heel', 3, 700, 3000) }));
-  assert.equal(slow[0].strideMs, 3000);
-  assert.equal(slow[0].isValid, false); // stride 3000ms > 2500ms
+  const slow = run(makeWave({ steps: walk('heel', 3, 700, 5000) }));
+  assert.equal(slow[0].strideMs, 5000);
+  assert.equal(slow[0].isValid, false); // stride 5000ms > 4500ms
+  const slowOk = run(makeWave({ steps: walk('heel', 3, 700, 3000) }));
+  assert.equal(slowOk[0].isValid, true); // 느린 걸음 stride 3000ms 는 유효
   const fast = run(makeWave({ steps: walk('heel', 3, 300, 400) }));
   assert.equal(fast[0].isValid, false); // stride 400ms < 600ms
 });
