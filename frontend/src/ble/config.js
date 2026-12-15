@@ -32,11 +32,13 @@ export const STEP_RULES = Object.freeze({
   onRatio: 0.3,
   offRatio: 0.15,
   minSwingUs: 400, // peak − base 가 이보다 작으면(가만히 서 있음·앉음) 걸음으로 세지 않음 (Gs, µS)
+  minSwingGyroDps: 30, // [확인 필요] 닿음 전 회전 크기 최댓값이 이보다 작으면 걸음으로 세지 않음 (실측: 제자리·앉았다 일어서기 95백분위 4~10dps, 걷기 60~200dps)
+  gyroLookbackMs: 1500, // 직전 떨어짐이 아직 없을 때 회전을 보는 최근 구간
   warmupMs: 1500, // 연결 직후 이 시간 동안은 기준선을 모으기만 하고 걸음으로 세지 않음
   channelMinUs: 60, // 착지 유형: 채널의 (peak − base)가 이보다 작으면 그 채널은 닿지 않은 것으로 봄 (G, µS)
   strikeEqualMs: 20, // 뒤꿈치와 앞발이 이 시간 안에 닿으면 착지 유형을 unclear 로 봄
   strikeLookbackMs: 150, // 발 닿음보다 이만큼 앞서 닿은 채널까지 첫 닿음으로 인정
-  stanceMs: [200, 2000], // 정상 범위 · 유효 걸음: 디딘 시간
+  stanceMs: [200, 3000], // [확인 필요] 유효 걸음: 디딘 시간 (느린 걸음 중앙값이 1.7~1.9초라 상한 2초 → 3초)
   strideMs: [600, 2500], // 유효 걸음: 같은 발 다음 닿음까지
 });
 

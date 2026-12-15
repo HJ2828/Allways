@@ -10,6 +10,8 @@ import { toG } from './decoder.js';
 //   닿음   Gs > base + onRatio  × (peak − base)
 //   떨어짐 Gs < base + offRatio × (peak − base)
 //   peak − base 가 minSwingUs 보다 작으면(가만히 서 있음·앉음) 새 걸음으로 세지 않음
+//   회전 센서: 닿음을 인정하기 전에, 직전 떨어짐 이후(없으면 최근 gyroLookbackMs)의 회전 크기 √(gx²+gy²+gz²) 최댓값이
+//   minSwingGyroDps 이상일 때만 걸음으로 셈 (제자리 체중 이동·앉았다 일어서기는 압력만 흔들리고 발이 거의 안 돌아감)
 // 착지 유형도 채널마다 같은 방식으로 자기 바닥값을 빼고 봅니다 (바닥값이 높은 채널 때문에 한쪽으로 쏠리지 않게).
 // 기준값은 모두 config.js 의 STEP_RULES ([확인 필요]).
 //
@@ -59,6 +61,8 @@ export function createStepDetector(
   let cur = null; // 닿아 있는 걸음
   let pending = null; // 떨어졌고 다음 닿음을 기다리는 걸음
   let carryLoss = false;
+  const gyroRecent = slidingExtreme(rules.gyroLookbackMs, higher);
+  let gyroSinceLift = null; // 직전 떨어짐 이후 회전 크기 최댓값 (떨어짐이 아직 없으면 null)
   const done = [];
 
   const finish = (step, nextContactAt) => {
@@ -127,6 +131,10 @@ export function createStepDetector(
       if (!s.p) continue; // 압력이 없는 클립 샘플
       const t = s.tsMs;
       firstAt ??= t;
+      // 회전 크기 (gyr 가 없는 샘플은 0으로 봄)
+      const w = s.gyr ? Math.hypot(s.gyr[0], s.gyr[1], s.gyr[2]) : 0;
+      const gyroRecentMax = gyroRecent.push(t, w);
+      if (gyroSinceLift != null && w > gyroSinceLift) gyroSinceLift = w;
       const g = s.p.map((adc, i) => toG(adc, ohm[i]));
       const gs = g[0] + g[1] + g[2];
       const base = total.base.push(t, gs);
@@ -151,7 +159,9 @@ export function createStepDetector(
       const offThreshold = base + rules.offRatio * swing;
       if (!cur) {
         const warm = t - firstAt >= rules.warmupMs;
-        if (warm && swing >= rules.minSwingUs && gs > onThreshold) start(t, on);
+        const moved = (gyroSinceLift ?? gyroRecentMax) >= rules.minSwingGyroDps;
+        if (warm && moved && swing >= rules.minSwingUs && gs > onThreshold)
+          start(t, on);
         if (!cur) continue;
       }
       // 걸음 안: 채널별 첫 닿음, 최대, 합계
@@ -164,6 +174,7 @@ export function createStepDetector(
         cur.liftAt = t;
         pending = cur;
         cur = null;
+        gyroSinceLift = w; // 떨어진 순간부터 다시 모음
       }
     }
     carryLoss = false;
@@ -174,6 +185,7 @@ export function createStepDetector(
 
   // 연결이 끊기거나 재연결로 흐름이 끊길 때: 진행 중인 걸음을 무효로 확정합니다.
   function interrupt() {
+    gyroSinceLift = null; // 끊긴 뒤에는 다시 최근 구간으로 판단
     if (cur) {
       cur.loss = true;
       finish(cur, null);

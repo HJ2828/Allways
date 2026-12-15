@@ -7,6 +7,7 @@ export function makeWave({
   t0 = 1700000000000,
   tail = 600,
   lostAt = [],
+  gyroInSwing = 100,
 }) {
   const dt = 1000 / hz;
   const end = Math.max(...steps.map((s) => s.at + s.stance)) + tail;
@@ -39,7 +40,8 @@ export function makeWave({
       fmt: 2,
       p,
       acc: [0, 0, 0],
-      gyr: [0, 0, 0],
+      // 걷는 동안 발이 공중에 있을 때만 회전이 큼 (제자리는 gyroInSwing: 0 으로)
+      gyr: [p[0] || p[1] || p[2] ? 0 : gyroInSwing, 0, 0],
     });
   }
   return samples.filter((_, i) => !lostAt.includes(i));
