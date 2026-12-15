@@ -28,6 +28,7 @@ function setup({
   queue = createMemoryQueue(),
   version = '2026-12-14.1',
   t0 = 1700000000000 + 600,
+  isTestMode,
 } = {}) {
   let snap = { left: foot(), right: foot() };
   const listeners = new Set();
@@ -52,6 +53,7 @@ function setup({
     },
     getParticipant: () => env.participant,
     getDashboardVersion: async () => version,
+    isTestMode,
     storage: undefined,
     now: () => clock,
     intervalMs: 3600000,
@@ -305,5 +307,61 @@ test('서버 설정 버전을 아직 모르면(unknown) 첫 배치를 미룸', a
   await s.manager.tick();
   assert.equal(s.calls.length, 0);
   assert.equal(await s.queue.count(), 0);
+  s.manager.stop();
+});
+
+test('시험 모드: sync 호출 0번, 대기열이 늘지 않음, 끄면 다시 정상 업로드', async () => {
+  let testOn = true;
+  const s = setup({ isTestMode: () => testOn });
+  s.setStatus('left', 'connected', INFO);
+  s.emit('left', walkOf(4));
+  await s.manager.tick();
+  await s.manager.drain();
+  assert.equal(s.calls.length, 0);
+  assert.equal(await s.queue.count(), 0);
+  assert.equal(s.manager.getSnapshot().steps.left.total, 3); // 화면 숫자는 그대로
+
+  testOn = false; // 시험 모드를 꺼도 그동안의 걸음은 올라가지 않음
+  await s.manager.tick();
+  assert.equal(s.calls.length, 0);
+
+  // 끈 뒤에 걸은 걸음은 정상 업로드
+  s.emit(
+    'left',
+    makeWave({
+      side: 'left',
+      t0: 1700000000600 + 30000,
+      steps: Array.from({ length: 4 }, (_, i) => ({
+        at: 2500 + i * 1200,
+        stance: 700,
+        first: 'heel',
+      })),
+    }),
+  );
+  await s.manager.tick();
+  assert.equal(s.calls.length, 1);
+  assert.ok(s.calls[0].steps.length >= 1);
+  s.manager.stop();
+});
+
+test('시험 모드를 켜기 전에 대기열에 있던 묶음은 지우지 않고 보내지도 않음', async () => {
+  const s = setup();
+  s.setStatus('left', 'connected', INFO);
+  s.emit('left', walkOf(4));
+  await s.queue.add({
+    id: 'old',
+    participant: 'P01',
+    createdAt: 1,
+    body: { batch_id: 'old' },
+  });
+  let testOn = true;
+  const t = setup({ queue: s.queue, isTestMode: () => testOn });
+  await t.manager.drain();
+  assert.equal(t.calls.length, 0);
+  assert.equal(await s.queue.count(), 1);
+  testOn = false;
+  await t.manager.drain();
+  assert.equal(t.calls.length, 1); // 끄면 남아 있던 묶음이 올라감
+  t.manager.stop();
   s.manager.stop();
 });

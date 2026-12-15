@@ -4,6 +4,7 @@ import { liveApiEnabled } from '../api/transport.js';
 import { ble } from './index.js';
 import { startRecording } from './recording.js';
 import { createSyncManager } from './sync.js';
+import { testMode } from './testMode.js';
 import { createIndexedDbQueue } from './syncQueue.js';
 
 let manager = null;
@@ -29,6 +30,7 @@ export function getSync() {
       send: (body) => participantRequest('sync', { method: 'POST', body }),
       getParticipant: uploadParticipant,
       getDashboardVersion,
+      isTestMode: testMode.isOn,
     });
   }
   return manager;

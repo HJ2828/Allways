@@ -56,6 +56,7 @@ export function createSyncManager({
   send, // async (body) => 서버 응답. 실패하면 status가 있는 오류를 던짐
   getParticipant, // () => { pseudonym } | null  (업로드할 수 있는 로그인 상태일 때만 값)
   getDashboardVersion, // async () => string
+  isTestMode = () => false, // true 이면 세션·묶음을 만들지 않고 보내지도 않음 (시험 동작이 서버 기록에 섞이지 않게)
   storage = globalThis.localStorage,
   now = Date.now,
   uuid = () => crypto.randomUUID(),
@@ -216,7 +217,8 @@ export function createSyncManager({
   async function makeBatch(side, trigger, final) {
     const foot = feet[side];
     const participant = getParticipant();
-    if (!participant) {
+    if (!participant || isTestMode()) {
+      // 로그아웃 또는 시험 모드: 모은 걸음을 버립니다 (나중에 올라가지 않게)
       foot.buffer = { steps: [], events: [] };
       return null;
     }
@@ -280,7 +282,7 @@ export function createSyncManager({
 
   // 큐의 앞에서부터 차례로 보냅니다. 일시 실패(네트워크·시간 초과·5xx·401)면 멈추고 다음 주기에 다시 합니다.
   async function drain() {
-    if (draining) return;
+    if (draining || isTestMode()) return; // 시험 모드에서는 이미 쌓인 묶음도 그대로 두고 보내지 않음
     draining = true;
     try {
       for (const entry of await queue.all()) {
