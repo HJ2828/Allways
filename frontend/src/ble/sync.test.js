@@ -365,3 +365,19 @@ test('시험 모드를 켜기 전에 대기열에 있던 묶음은 지우지 않
   t.manager.stop();
   s.manager.stop();
 });
+
+test('업로드 대기열 비우기: 묶음 수를 돌려주고 모두 지움 (서버로 보내지 않음)', async () => {
+  const s = setup();
+  for (const id of ['a', 'b', 'c'])
+    await s.queue.add({
+      id,
+      participant: 'P01',
+      createdAt: 1,
+      body: { batch_id: id },
+    });
+  assert.equal(await s.manager.clearQueue(), 3);
+  assert.equal(await s.queue.count(), 0);
+  assert.equal(s.manager.getSnapshot().pending, 0);
+  assert.equal(s.calls.length, 0);
+  s.manager.stop();
+});

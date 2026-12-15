@@ -21,5 +21,8 @@ export const getSyncStatus = () => getSync()?.getSnapshot() ?? EMPTY;
 export const subscribeSyncStatus = (listener) =>
   getSync()?.subscribe(listener) ?? (() => {});
 
+/** 업로드 대기열을 비우고 지운 묶음 수를 돌려줍니다. */
+export const clearSyncQueue = async () => (await getSync()?.clearQueue()) ?? 0;
+
 /** 로그인한 시연자이고 서버 모드라서 걸음을 서버로 보낼 수 있는지 */
 export const canUploadSteps = () => Boolean(uploadParticipant());

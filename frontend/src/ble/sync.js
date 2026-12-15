@@ -313,6 +313,14 @@ export function createSyncManager({
     }
   }
 
+  // 대기열의 묶음을 모두 지웁니다 (서버에서 기록을 지운 뒤 폰에 남은 묶음이 다시 올라오지 않게). 지운 개수를 돌려줍니다.
+  async function clearQueue() {
+    const entries = await queue.all();
+    for (const entry of entries) await queue.remove(entry.id);
+    await refreshPending();
+    return entries.length;
+  }
+
   async function tick() {
     for (const side of ['left', 'right']) await flushSide(side);
     await drain();
@@ -336,6 +344,7 @@ export function createSyncManager({
     },
     tick,
     drain,
+    clearQueue,
     flushNow: () => tick(), // 수동 동기화용
     stop() {
       offConnection();

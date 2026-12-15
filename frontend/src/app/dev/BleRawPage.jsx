@@ -5,7 +5,9 @@ import { currentParticipant, flushRecording } from '../../ble/recording.js';
 import { exportCsv, listDates, storageEstimate } from '../../ble/store.js';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
-import { canUploadSteps } from '../../api/syncStatus.js';
+import { canUploadSteps, clearSyncQueue } from '../../api/syncStatus.js';
+import ModalDialog from '../../components/ModalDialog.jsx';
+import { STEP_RULES } from '../../ble/config.js';
 import { useBle } from '../../hooks/useBle.js';
 import { useSyncStatus } from '../../hooks/useSyncStatus.js';
 import { useTestMode } from '../../hooks/useTestMode.js';
@@ -51,6 +53,8 @@ export default function BleRawPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [usage, setUsage] = useState(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [queueMessage, setQueueMessage] = useState('');
 
   const apply = useCallback(([rows, estimate]) => {
     setDates(rows);
@@ -169,14 +173,17 @@ export default function BleRawPage() {
       <Card>
         <b>걸음 판정과 서버 전송</b>
         <p className={styles.row}>
-          오늘 걸음 왼발 {sync.steps.left.valid}개 · 오른발{' '}
-          {sync.steps.right.valid}개
+          이 폰에서 센 오늘 유효 걸음(시험 모드 포함, 서버 숫자와 다를 수 있음)
+          왼발 {sync.steps.left.valid}개 · 오른발 {sync.steps.right.valid}개
         </p>
         <p className={styles.note}>
-          서버로 보내는 유효한 걸음과 같은 숫자예요(디딘 시간 0.2~2초, 걸음 주기
-          0.6~2.5초, 샘플 유실 없음). 범위 밖이거나 마지막 걸음까지 포함해
-          판정한 걸음은 왼발 {sync.steps.left.total}개 · 오른발{' '}
-          {sync.steps.right.total}개예요.
+          유효 걸음은 디딘 시간 {STEP_RULES.stanceMs[0] / 1000}~
+          {STEP_RULES.stanceMs[1] / 1000}초, 걸음 주기{' '}
+          {STEP_RULES.strideMs[0] / 1000}~{STEP_RULES.strideMs[1] / 1000}초
+          (마지막 걸음은 주기를 몰라도 디딘 시간만 맞으면 유효), 짧은 결손만
+          있는 걸음이에요. 판정한 걸음 전체는 왼발 {sync.steps.left.total}개 ·
+          오른발 {sync.steps.right.total}개예요. 서버로는 시험 모드가 꺼져 있고
+          로그인했을 때의 걸음만 올라가요.
         </p>
         <p className={styles.row}>
           보낸 배치 {sync.sent}개 · 대기 중 {sync.pending}개
@@ -191,6 +198,15 @@ export default function BleRawPage() {
             : '아직 없음'}
           {sync.rejected > 0 && ` · 서버가 받지 않은 배치 ${sync.rejected}개`}
         </p>
+        <Button
+          variant="secondary"
+          size="medium"
+          disabled={sync.pending === 0}
+          onClick={() => setConfirmClear(true)}
+        >
+          업로드 대기열 비우기
+        </Button>
+        {queueMessage && <p className={styles.note}>{queueMessage}</p>}
         {!upload && (
           <p className={styles.note}>
             로그인한 시연자가 아니거나 서버에 연결되지 않아서, 걸음 수만 세고
@@ -245,6 +261,18 @@ export default function BleRawPage() {
           </p>
         )}
       </Card>
+      <ModalDialog
+        open={confirmClear}
+        title={`대기 중인 묶음 ${sync.pending}개를 지울까요?`}
+        description={'지운 묶음은 서버에 올라가지 않고\n되돌릴 수 없어요.'}
+        confirmLabel="지우기"
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={async () => {
+          setConfirmClear(false);
+          const removed = await clearSyncQueue();
+          setQueueMessage(`대기 중이던 묶음 ${removed}개를 지웠어요.`);
+        }}
+      />
     </main>
   );
 }
