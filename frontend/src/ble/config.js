@@ -36,10 +36,21 @@ export const STEP_RULES = Object.freeze({
   gyroLookbackMs: 1500, // 직전 떨어짐이 아직 없을 때 회전을 보는 최근 구간
   warmupMs: 1500, // 연결 직후 이 시간 동안은 기준선을 모으기만 하고 걸음으로 세지 않음
   channelMinUs: 60, // 착지 유형: 채널의 (peak − base)가 이보다 작으면 그 채널은 닿지 않은 것으로 봄 (G, µS)
-  strikeEqualMs: 20, // 뒤꿈치와 앞발이 이 시간 안에 닿으면 착지 유형을 unclear 로 봄
+  strikeEqualMs: 30, // [확인 필요] 뒤꿈치와 앞발이 이 시간 안에 닿으면 착지 유형을 unclear 로 봄
+  strikeOnRatio: 0.2, // [확인 필요] 착지 유형: 채널이 바닥값 위로 (최근 걸음 봉우리 중앙값)의 이만큼을 넘으면 닿은 것으로 봄
+  strikeHistory: 10, // [확인 필요] 착지 유형 기준으로 쓰는 최근 걸음 수
+  strikeMinHistory: 3, // 이보다 걸음 기록이 적으면(처음 몇 걸음) 최근 peakWindowMs 봉우리를 대신 씀
+  maxLossRunSamples: 3, // [확인 필요] 한 걸음 안의 연속 샘플 결손이 이 개수(30ms) 이하면 유효 유지
+  maxLossTotalSamples: 5, // [확인 필요] 한 걸음 전체 샘플 결손이 이 개수 이하면 유효 유지
   strikeLookbackMs: 150, // 발 닿음보다 이만큼 앞서 닿은 채널까지 첫 닿음으로 인정
   stanceMs: [200, 3000], // [확인 필요] 유효 걸음: 디딘 시간 (느린 걸음 중앙값이 1.7~1.9초라 상한 2초 → 3초)
   strideMs: [600, 4500], // [확인 필요] 유효 걸음: 같은 발 다음 닿음까지 (느린 걸음 주기 중앙값 3.2초라 상한 2.5초 → 4.5초)
+});
+
+// ── 센서 상태: 단선 의심 (FR-AD-103) ──────────────────────────────────────────
+export const SENSOR_RULES = Object.freeze({
+  brokenBelowAdc: 20, // [확인 필요] 이 값 미만(원시 ADC)이 계속되면 단선 의심 후보
+  brokenAfterSteps: 10, // [확인 필요] 다른 채널에서 걸음이 이만큼 감지되는 동안 계속이면 단선 의심
 });
 
 // ── 서버 업로드 (src/ble/sync.js) ─────────────────────────────────────────────

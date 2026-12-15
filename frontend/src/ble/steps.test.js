@@ -2,17 +2,18 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStepDetector } from './steps.js';
+import { toWireStep } from './sync.js';
 import { makeWave } from './wave.js';
 
 // 연결 직후 1.5초는 기준선만 모으므로 첫 걸음은 그 뒤에 시작합니다.
 const START = 2500;
-const run = (samples, lostAtIndex) => {
+// lostAt: { 샘플 위치: 그 앞에서 빠진 샘플 수 } (또는 위치 하나, 빠진 수 2)
+const run = (samples, lostAt = {}) => {
+  const lost = typeof lostAt === 'number' ? { [lostAt]: 2 } : lostAt;
   const detector = createStepDetector('left');
   const out = [];
   for (let i = 0; i < samples.length; i += 2) {
-    out.push(
-      ...detector.push(samples.slice(i, i + 2), lostAtIndex === i ? 2 : 0),
-    );
+    out.push(...detector.push(samples.slice(i, i + 2), lost[i] ?? 0));
   }
   out.push(...detector.interrupt());
   return out;
@@ -43,13 +44,14 @@ test('뒤꿈치 착지 걸음: 걸음 수·시간·착지 유형', () => {
   assert.ok(a.sum.h > a.peak.h && a.sum.m1 > a.peak.m1); // 닿은 동안 여러 샘플의 합
 });
 
-test('마지막 걸음은 다음 닿음이 없어 무효 (stride 없음)', () => {
+test('마지막 걸음은 주기를 몰라도 디딘 시간이 범위 안이면 유효 (stride 비움)', () => {
   const steps = run(makeWave({ steps: walk('heel') }));
   const last = steps.at(-1);
   assert.equal(last.strideMs, null);
   assert.equal(last.swingMs, null);
-  assert.equal(last.isValid, false);
+  assert.equal(last.isValid, true);
   assert.equal(last.stanceMs, 700);
+  assert.equal(toWireStep(last).stride_ms, null);
 });
 
 test('앞꿈치 착지와 동시 착지(unclear)', () => {
@@ -67,14 +69,33 @@ test('앞꿈치 착지와 동시 착지(unclear)', () => {
   assert.ok(near.every((s) => s.strikeType === 'heel'));
 });
 
-test('샘플 유실이 있는 걸음은 무효, 다른 걸음은 유지', () => {
+test('짧은 샘플 결손(연속 3개 이하, 걸음 전체 5개 이하)은 유효 유지, 더 길면 무효', () => {
   const samples = makeWave({ steps: walk('heel') });
   // 두 번째 걸음(2500+1200=3700ms~4400ms, 샘플 370~440) 가운데에서 유실
-  const steps = run(samples, 400);
   assert.deepEqual(
-    steps.map((s) => s.isValid),
-    [true, false, true, false],
+    run(samples, { 400: 2 }).map((s) => s.isValid),
+    [true, true, true, true],
   );
+  assert.deepEqual(
+    run(samples, { 400: 3 }).map((s) => s.isValid),
+    [true, true, true, true],
+  );
+  assert.deepEqual(
+    run(samples, { 400: 4 }).map((s) => s.isValid),
+    [true, false, true, true],
+  ); // 연속 4개
+  assert.deepEqual(
+    run(samples, { 380: 3, 400: 3 }).map((s) => s.isValid),
+    [true, false, true, true],
+  ); // 연속은 3개씩이지만 걸음 전체 6개
+});
+
+test('닿은 채로 연결이 끊긴 걸음은 디딘 시간을 몰라 무효', () => {
+  const detector = createStepDetector('left');
+  detector.push(makeWave({ steps: walk('heel', 1) }).slice(0, 300), 0);
+  const [step] = detector.interrupt();
+  assert.equal(step.stanceMs, null);
+  assert.equal(step.isValid, false);
 });
 
 test('유효 범위 밖: 너무 짧은 닿음, 너무 긴 간격', () => {
