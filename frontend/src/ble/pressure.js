@@ -1,10 +1,6 @@
-import {
-  CONTACT_ADC,
-  PRESSURE_LEVELS,
-  R_OHM,
-  SATURATED_ADC,
-} from './config.js';
+import { PRESSURE_LEVELS, R_OHM, SATURATED_ADC, STEP_RULES } from './config.js';
 import { toG } from './decoder.js';
+import { createStepDetector } from './steps.js';
 
 // ── G_max: 채널별 전도도 기준값 ─────────────────────────────────────────────
 // "내 걸음 만들기"(S-12) 보정이 끝나면 setCalibrationGMax 로 넘겨 받습니다.
@@ -50,42 +46,30 @@ export function pressureLevel(g, gmax) {
   );
 }
 
-const touching = (s) => s.p && s.p.some((v) => v > CONTACT_ADC);
 const groupOf = (s, r) => [
   toG(s.p[0], r.H),
   toG(s.p[1], r.M1),
   toG(s.p[2], r.M5),
 ];
 
-// 직전에 끝난 한 걸음(발이 닿은 구간)을 찾아 [뒤꿈치, 바깥 앞발, 안쪽 앞발] 단계 프레임으로 줄입니다.
-//   시작: 어느 채널이든 adc > 300 / 끝: 세 채널 G 합이 그 걸음 봉우리의 50% 아래로 내려감
+// 직전에 끝난 한 걸음(발이 닿은 구간)을 걸음 판정(steps.js, 움직이는 기준선)으로 찾아
+// [뒤꿈치, 바깥 앞발, 안쪽 앞발] 단계 프레임으로 줄입니다. 디딘 시간이 정상 범위(STEP_RULES.stanceMs)인 걸음만 씁니다.
 // 돌려주는 값은 api/pressureDemo.js 의 PressureDemo 와 같은 모양입니다. 없으면 null.
 export function lastStance(samples, gmax, { frames = 7, r = R_OHM } = {}) {
-  if (!gmax) return null;
-  let found = null;
-  let i = 0;
-  while (i < samples.length) {
-    while (i < samples.length && !touching(samples[i])) i++;
-    const start = i;
-    if (start >= samples.length) break;
-    let peak = 0;
-    let end = -1;
-    for (; i < samples.length; i++) {
-      const sum = groupOf(samples[i], r).reduce((a, b) => a + b, 0);
-      peak = Math.max(peak, sum);
-      if (sum < peak * 0.5) {
-        end = i;
-        break;
-      }
-    }
-    if (end < 0) break; // 아직 발이 닿아 있는 걸음은 제외
-    if (end - start >= 3) found = samples.slice(start, end);
-    while (i < samples.length && touching(samples[i])) i++;
-  }
-  if (!found) return null;
+  if (!gmax || !samples.length) return null;
+  const detector = createStepDetector(samples[0].side, { r });
+  const steps = [...detector.push(samples, 0), ...detector.interrupt()]; // 진행 중인 걸음은 liftAt 이 없어 제외됨
+  const [lo, hi] = STEP_RULES.stanceMs;
+  const last = steps.findLast(
+    (s) => s.liftAt != null && s.stanceMs >= lo && s.stanceMs <= hi,
+  );
+  if (!last) return null;
+  const found = samples.filter(
+    (s) => s.p && s.tsMs >= last.contactAt && s.tsMs <= last.liftAt,
+  );
+  if (found.length < 3) return null;
 
-  const stanceMs =
-    Math.round(found[found.length - 1].tsMs - found[0].tsMs) + 10;
+  const stanceMs = last.stanceMs;
   const out = [];
   for (let k = 0; k < frames; k++) {
     const a = Math.floor((k * found.length) / frames);

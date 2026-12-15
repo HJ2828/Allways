@@ -14,7 +14,7 @@ import { toG } from './decoder.js';
 // 기준값은 모두 config.js 의 STEP_RULES ([확인 필요]).
 //
 // 한 걸음은 같은 발의 다음 닿음이 와야(swing·stride를 알 수 있어서) 확정됩니다.
-// 돌려주는 걸음: { side:'L'|'R', stepNo, contactAt(UTC ms), stanceMs, swingMs, strideMs, strikeType,
+// 돌려주는 걸음: { side:'L'|'R', stepNo, contactAt(UTC ms), liftAt(UTC ms, 서버에는 보내지 않음), stanceMs, swingMs, strideMs, strikeType,
 //   peak:{h,m1,m5} (최대 전도도 µS), sum:{h,m1,m5} (닿은 동안 전도도 합, 샘플마다 더함), isValid }
 
 // 시간 창 안의 최솟값/최댓값을 샘플마다 O(1)에 가깝게 구하는 도구
@@ -82,6 +82,7 @@ export function createStepDetector(
       side: sideCode,
       stepNo: step.stepNo,
       contactAt: Math.round(step.contactAt),
+      liftAt: step.liftAt == null ? null : Math.round(step.liftAt),
       stanceMs: stance,
       swingMs: swing != null && swing >= 0 ? swing : null,
       strideMs: stride != null && stride >= 1 ? stride : null,

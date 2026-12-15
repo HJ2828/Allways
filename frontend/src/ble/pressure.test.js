@@ -38,7 +38,7 @@ function step() {
   const add = (n, p) => {
     for (let k = 0; k < n; k++) list.push(mkSample(list.length, p));
   };
-  add(30, [0, 0, 0]);
+  add(180, [0, 0, 0]); // 연결 직후 1.5초는 기준선만 모음
   add(20, [3500, 100, 100]); // 뒤꿈치
   add(20, [200, 3000, 3300]); // 앞발
   add(30, [0, 0, 0]);
@@ -91,7 +91,7 @@ test('직전 한 걸음을 시연 데이터와 같은 모양으로 줄임', () =
 test('걸음이 없거나 아직 발이 닿아 있으면 null', () => {
   const gmax = { H: 1, M1: 1, M5: 1 };
   assert.equal(lastStance([], gmax), null);
-  assert.equal(lastStance(step().slice(0, 60), gmax), null); // 아직 닿아 있음
+  assert.equal(lastStance(step().slice(0, 205), gmax), null); // 아직 닿아 있음
   assert.equal(lastStance(step(), null), null);
   assert.equal(livePressureDemo({ left: [], right: [] }, gmax), null);
 });
