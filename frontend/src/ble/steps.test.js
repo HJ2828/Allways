@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStepDetector } from './steps.js';
 import { makeWave } from './wave.js';
 
+// 연결 직후 1.5초는 기준선만 모으므로 첫 걸음은 그 뒤에 시작합니다.
+const START = 2500;
 const run = (samples, lostAtIndex) => {
   const detector = createStepDetector('left');
   const out = [];
@@ -16,7 +19,7 @@ const run = (samples, lostAtIndex) => {
 };
 const walk = (first, n = 4, stance = 700, stride = 1200) =>
   Array.from({ length: n }, (_, i) => ({
-    at: 500 + i * stride,
+    at: START + i * stride,
     stance,
     first,
   }));
@@ -30,7 +33,7 @@ test('뒤꿈치 착지 걸음: 걸음 수·시간·착지 유형', () => {
   );
   assert.ok(steps.every((s) => s.side === 'L' && s.strikeType === 'heel'));
   const [a, b] = steps;
-  assert.equal(a.contactAt, 1700000000500);
+  assert.equal(a.contactAt, 1700000000000 + START);
   assert.equal(a.stanceMs, 700);
   assert.equal(a.strideMs, 1200);
   assert.equal(a.swingMs, 500);
@@ -66,8 +69,8 @@ test('앞꿈치 착지와 동시 착지(unclear)', () => {
 
 test('샘플 유실이 있는 걸음은 무효, 다른 걸음은 유지', () => {
   const samples = makeWave({ steps: walk('heel') });
-  // 두 번째 걸음(500+1200=1700ms 근처, 샘플 170~240) 가운데에서 유실
-  const steps = run(samples, 200);
+  // 두 번째 걸음(2500+1200=3700ms~4400ms, 샘플 370~440) 가운데에서 유실
+  const steps = run(samples, 400);
   assert.deepEqual(
     steps.map((s) => s.isValid),
     [true, false, true, false],
@@ -88,8 +91,9 @@ test('떨어진 뒤 압력이 조금 남아도 가짜 걸음이 생기지 않음
   const samples = makeWave({ steps: walk('heel', 2) });
   // 각 걸음 직후 100ms 동안 약한 잔류 압력(adc 350)
   for (const s of samples) {
-    const x = (s.tsMs - 1700000000500) % 1200;
-    if (s.tsMs >= 1700000000500 && x >= 700 && x < 800) s.p = [350, 0, 0];
+    const x = (s.tsMs - 1700000000000 - START) % 1200;
+    if (s.tsMs >= 1700000000000 + START && x >= 700 && x < 800)
+      s.p = [350, 0, 0];
   }
   assert.equal(run(samples).length, 2);
 });
@@ -110,7 +114,10 @@ test('클립 샘플(압력 없음)은 무시하고, interrupt는 진행 중 걸�
     ]),
     [],
   );
-  const wave = makeWave({ steps: walk('heel', 1), side: 'right' }).slice(0, 80); // 닿은 채로 끊김
+  const wave = makeWave({ steps: walk('heel', 1), side: 'right' }).slice(
+    0,
+    300,
+  ); // 닿은 채로 끊김
   detector.push(wave);
   const out = detector.interrupt();
   assert.equal(out.length, 1);
@@ -119,3 +126,82 @@ test('클립 샘플(압력 없음)은 무시하고, interrupt는 진행 중 걸�
   assert.equal(out[0].stanceMs, null);
   assert.equal(out[0].swingMs, null);
 });
+
+// ── 움직이는 기준선 ─────────────────────────────────────────────────────────────
+// 발을 들어도 한 채널(M5)이 깔창 눌림으로 계속 adc 700 정도 남는 경우
+const withFloor = (samples, floor) =>
+  samples.map((s) => ({
+    ...s,
+    p: s.p.map((v, i) => (i === 2 ? Math.max(v, floor) : v)),
+  }));
+
+test('한 채널의 바닥값이 높아도 걸음이 나뉘고, 착지 유형이 앞꿈치로 쏠리지 않음', () => {
+  const steps = run(withFloor(makeWave({ steps: walk('heel') }), 700));
+  assert.equal(steps.length, 4);
+  assert.ok(
+    steps.slice(0, 3).every((s) => s.isValid && s.strikeType === 'heel'),
+  );
+  assert.equal(steps[0].stanceMs, 700);
+  assert.equal(steps[0].strideMs, 1200);
+});
+
+test('가만히 서 있으면(변화 폭이 작음) 걸음으로 세지 않음', () => {
+  const still = makeWave({
+    steps: [{ at: 0, stance: 8000, first: 'both' }],
+    tail: 0,
+  }).map((s) => ({
+    ...s,
+    p: [2000, 2000, 2000], // 일정하게 눌린 채로 서 있음
+  }));
+  assert.equal(run(still).length, 0);
+});
+
+test('연결 직후 1.5초는 기준선만 모으고 걸음으로 세지 않음', () => {
+  const early = run(
+    makeWave({ steps: [{ at: 500, stance: 700, first: 'heel' }] }),
+  );
+  assert.equal(early.length, 0);
+});
+
+// ── 실제 걸음 20초 구간 (회귀 시험) ────────────────────────────────────────────
+// 실제 기록의 20초 구간에서 가명·시각·가속도·자이로를 지우고 압력 값을 10 단위로 어림한 작은 고정 데이터입니다.
+// 정확한 걸음 수를 맞추는 시험이 아니라, 판정이 실제 걸음 모양에서 크게 어긋나지 않는지 범위로 확인합니다.
+const fixture = JSON.parse(
+  readFileSync(new URL('./fixtures/walk20s.json', import.meta.url), 'utf-8'),
+);
+const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
+
+for (const side of ['left', 'right']) {
+  test(`실제 걸음 20초 구간(${side}): 걸음 수·시간·착지 유형이 걸음답게 나옴`, () => {
+    const samples = fixture[side].map((p, i) => ({
+      side,
+      tsMs: 1700000000000 + i * 10,
+      seq: i,
+      fmt: 2,
+      p,
+      acc: [0, 0, 0],
+      gyr: [0, 0, 0],
+    }));
+    const detector = createStepDetector(side);
+    const steps = [];
+    for (let i = 0; i < samples.length; i += 2)
+      steps.push(...detector.push(samples.slice(i, i + 2), 0));
+    steps.push(...detector.interrupt());
+    const valid = steps.filter((s) => s.isValid);
+    assert.ok(steps.length >= 12 && steps.length <= 17, `걸음 ${steps.length}`);
+    assert.ok(valid.length / steps.length >= 0.8);
+    const stride = median(valid.map((s) => s.strideMs));
+    const stance = median(valid.map((s) => s.stanceMs));
+    const swing = median(valid.map((s) => s.swingMs));
+    assert.ok(stride >= 1100 && stride <= 1500, `주기 ${stride}`);
+    assert.ok(stance >= 650 && stance <= 900, `디딘 시간 ${stance}`);
+    assert.ok(swing >= 350 && swing <= 650, `공중 시간 ${swing}`);
+    assert.ok(
+      valid.filter((s) => s.strikeType === 'heel').length / valid.length >= 0.7,
+    );
+    assert.deepEqual(
+      steps.map((s) => s.stepNo),
+      steps.map((_, i) => i + 1),
+    );
+  });
+}

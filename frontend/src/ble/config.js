@@ -22,11 +22,21 @@ export const LIVE_WINDOW_MS = 10000;
 export const RETENTION_DAYS = 7;
 
 // ── 걸음 판정 기준 (src/ble/steps.js) ─────────────────────────────────────────
-// [확인 필요] 아래 값은 모두 초깃값입니다. 걸음 테스트 데이터로 다시 맞춥니다. (설명서 "착지·이지 판단 초깃값")
+// 움직이는 기준선 방식: 발마다 세 채널 전도도 합 Gs 에서 바닥값(base)과 봉우리(peak)를 실시간으로 구합니다.
+//   닿음   Gs > base + onRatio  × (peak − base)
+//   떨어짐 Gs < base + offRatio × (peak − base)   (켜짐·꺼짐 값을 달리해 떨림을 막음)
+// [확인 필요] 아래 값은 모두 초깃값입니다. 실제 걸음 CSV로 한 번 맞췄고, 사람·신발이 바뀌면 다시 확인합니다.
 export const STEP_RULES = Object.freeze({
-  liftRatio: 0.5, // 세 채널 전도도 합이 그 걸음 봉우리의 이 비율 아래로 내려가면 발이 떨어진 것
+  baseWindowMs: 2000, // 바닥값 = 최근 이 시간 동안 Gs 의 최솟값 (깔창 눌림 등으로 0이 아니어도 됨)
+  peakWindowMs: 3000, // 봉우리 = 최근 이 시간 동안 Gs 의 최댓값 (서 있거나 앉으면 서서히 바닥값에 가까워짐)
+  onRatio: 0.3,
+  offRatio: 0.15,
+  minSwingUs: 400, // peak − base 가 이보다 작으면(가만히 서 있음·앉음) 걸음으로 세지 않음 (Gs, µS)
+  warmupMs: 1500, // 연결 직후 이 시간 동안은 기준선을 모으기만 하고 걸음으로 세지 않음
+  channelMinUs: 60, // 착지 유형: 채널의 (peak − base)가 이보다 작으면 그 채널은 닿지 않은 것으로 봄 (G, µS)
   strikeEqualMs: 20, // 뒤꿈치와 앞발이 이 시간 안에 닿으면 착지 유형을 unclear 로 봄
-  stanceMs: [200, 2000], // 유효 걸음: 닿은 시간
+  strikeLookbackMs: 150, // 발 닿음보다 이만큼 앞서 닿은 채널까지 첫 닿음으로 인정
+  stanceMs: [200, 2000], // 정상 범위 · 유효 걸음: 디딘 시간
   strideMs: [600, 2500], // 유효 걸음: 같은 발 다음 닿음까지
 });
 
