@@ -65,7 +65,8 @@
 - 착지 유형: 채널마다 자기 바닥값·봉우리로 켜짐을 판단해서(M5처럼 바닥값이 높은 채널 때문에 항상 앞꿈치가 되지 않게) H가 앞발(M1·M5)보다 먼저 켜지면 `heel`, 앞발이 먼저면 `forefoot`, 20ms 이내면 `unclear`
 - 걸음마다: `contact_at`(UTC), `stance_ms`, `swing_ms`(다음 닿음까지), `stride_ms`(같은 발 다음 닿음까지), 채널별 최대 전도도(`peak_*_us`), 닿은 동안 전도도 합(`contact_*_sum_us`)
 - **`contact_*_sum_us`는 샘플 합입니다. 샘플링 속도는 `session_devices.sample_rate_hz`를 참고하세요.** (50/100/200Hz에 따라 같은 걸음도 합이 달라집니다.)
-- 유효 걸음: stance 200~2000ms, stride 600~2500ms, 그 걸음 동안 샘플 유실 없음. 아니면 `is_valid=false`로 보냅니다. 화면의 "오늘 걸음"은 디딘 시간이 정상 범위(0.2~2초)인 걸음만 셉니다.
+- 유효 걸음: stance 200~2000ms, stride 600~2500ms, 그 걸음 동안 샘플 유실 없음. 아니면 `is_valid=false`로 보냅니다. **걸음 수의 정의는 `is_valid` 하나입니다.** 화면의 "오늘 걸음", 서버로 보내는 유효 걸음, 서버 `walks/today`가 모두 이 걸음만 셉니다(서버는 `is_valid`를 다시 판정하지 않고 보낸 값을 그대로 저장·집계합니다).
+- 발 그림(`pressure.js`의 `lastStance`)도 같은 걸음 판정기(`createStepDetector`)로 마지막 디딘 구간(닿음~떨어짐)을 잘라 7칸으로 나눕니다.
 - 직전 걸음은 같은 발의 다음 닿음이 와야 확정됩니다. 연결이 끊길 때 진행 중이던 걸음은 stride가 없어 무효로 보냅니다.
 - 기준값은 모두 `config.js`의 `STEP_RULES`에 있고 [확인 필요]입니다. 실제 걸음 기록 2개로 한 번 맞췄습니다(`docs/minjuyang726/06_인솔_걸음_판정과_업로드.md`).
 
