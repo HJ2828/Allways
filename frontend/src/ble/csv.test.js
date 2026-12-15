@@ -33,7 +33,7 @@ const meta = {
   date: '2026-12-14',
   participant: 'P01',
   dashboardVersion: '2026-12-14.1',
-  source: 'real',
+  source: 'measured',
 };
 const exampleSamples = () =>
   createPacketDecoder('left')(new DataView(Uint8Array.from(EXAMPLE).buffer))
@@ -70,7 +70,7 @@ test('설명서 예시 샘플이 CSV 한 줄로 나옴 (ADC 원래 값 유지)',
     '2200',
     '2200',
     '2200',
-    'real',
+    'measured',
     '2026-12-14.1',
   ]);
   assert.ok(Number.isInteger(Number(cells[0])));
@@ -106,7 +106,7 @@ test('기록기: 100개마다 저장하고 서울 자정에서 날짜별로 나�
     getMeta: () => ({
       participant: 'LOCAL',
       dashboardVersion: 'v',
-      source: 'real',
+      source: 'measured',
     }),
     maxSamples: 1000,
   });
@@ -157,4 +157,9 @@ test('저장 용량 추정: 한 시간(양발 100Hz)', () => {
     `  IndexedDB ${(((bytes(chunk) / 100) * n * 2) / 1e6).toFixed(1)}MB/시간, CSV ${((csvLine * n * 2) / 1e6).toFixed(1)}MB/시간 (양발)`,
   );
   assert.ok(bytes(chunk) / 100 === 29);
+});
+
+test("예전에 'real'로 저장된 묶음도 'measured'로 내보냄", () => {
+  const chunk = { ...makeChunk(exampleSamples(), meta), source: 'real' };
+  assert.ok(chunkToCsv(chunk).split('\n')[0].includes(',measured,'));
 });

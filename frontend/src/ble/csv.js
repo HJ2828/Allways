@@ -65,7 +65,9 @@ const csvText = (value) =>
 export function chunkToCsv(chunk) {
   const lines = [];
   const head = `,${csvText(chunk.participant)},${chunk.side},`;
-  const tail = `,${chunk.source},${csvText(chunk.dashboardVersion)}`;
+  // 예전 버전이 저장한 'real'은 서버·요구사항과 같은 'measured'로 바꿔 내보냅니다. (NFR-AN-001)
+  const source = chunk.source === 'real' ? 'measured' : chunk.source;
+  const tail = `,${source},${csvText(chunk.dashboardVersion)}`;
   for (let i = 0; i < chunk.ts.length; i++) {
     const insole = chunk.fmt[i] < 0x10;
     const adc = insole

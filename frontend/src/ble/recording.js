@@ -16,7 +16,7 @@ const recorder = createRecorder({
   getMeta: () => ({
     participant: currentParticipant(),
     dashboardVersion: version,
-    source: 'real',
+    source: 'measured',
   }),
 });
 
