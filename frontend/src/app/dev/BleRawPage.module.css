@@ -33,6 +33,16 @@
   color: var(--color-text-warning);
 }
 
+.warn {
+  margin: 0;
+  padding: var(--spacing-md);
+  border: 2px solid var(--color-text-warning);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-warning-subtle);
+  font-weight: 600;
+  color: var(--color-text-warning);
+}
+
 .select {
   flex: 1;
   min-height: 44px;

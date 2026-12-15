@@ -41,6 +41,7 @@ export default function BleRawPage() {
   const feet = useBle();
   const sync = useSyncStatus();
   const upload = canUploadSteps();
+  const participant = currentParticipant();
   const support = ble.getSupport();
   const [dates, setDates] = useState([]);
   const [date, setDate] = useState('');
@@ -94,6 +95,12 @@ export default function BleRawPage() {
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>인솔 연결 · 원시 CSV</h1>
+      {participant !== 'LOCAL' && (
+        <p role="alert" className={styles.warn}>
+          지금 기록은 서버에 올라갑니다 ({participant}). 시험 동작은 시연자
+          기록에 섞이니, 시험할 때는 로그아웃하고 하세요.
+        </p>
+      )}
       {!support.ok && (
         <p role="alert" className={styles.alert}>
           {support.message}
