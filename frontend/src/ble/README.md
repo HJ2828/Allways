@@ -46,6 +46,7 @@
   - `ts_ms`는 `performance.timeOrigin` + 샘플 시각 (UTC 밀리초), `fmt`는 10진수 (0x02 → 2)
   - 가속도 소수 3자리, 자이로 소수 2자리. 클립(fmt 0x1X) 행은 압력·저항 칸이 빕니다.
   - 행은 약 1초 묶음 단위로 시간순이고 왼발·오른발 묶음이 번갈아 나옵니다.
+  - `source`는 `measured`입니다(서버·요구사항과 같은 값, NFR-AN-001). `side`는 CSV에서 `left`/`right`, 서버로 보낼 때는 `L`/`R`입니다.
   - `dashboard_version`: 서버 모드는 `GET /api/config`의 `version`, 가짜 데이터 모드는 `config/config.json`과 같은 값 (`mocks/dashboardConfig.js`, 같은지 `api/dashboardConfig.test.js`가 확인)
 - 저장 공간 추정 (양발 100Hz 동시): IndexedDB 약 21MB/시간, 내려받은 CSV 약 81MB/시간.
 - 7일(오늘 포함)이 지난 날짜는 앱을 열 때 자동으로 지웁니다.
@@ -56,12 +57,17 @@
 
 ## 걸음 판정 (`steps.js`, FR-AD-304)
 
-- 닿음: 세 채널 중 하나라도 `adc > 300` / 떨어짐: 세 채널 전도도 합이 그 걸음 봉우리의 50% 아래
-- 착지 유형: H가 앞발(M1·M5)보다 먼저 300을 넘으면 `heel`, 앞발이 먼저면 `forefoot`, 차이가 20ms 이내면 `unclear`
-- 걸음마다: `contact_at`(UTC), `stance_ms`, `swing_ms`(다음 닿음까지), `stride_ms`(같은 발 다음 닿음까지), 채널별 최대 전도도(`peak_*_us`), 닿은 동안 전도도 합(`contact_*_sum_us`, 샘플마다 더함)
-- 유효 걸음: stance 200~2000ms, stride 600~2500ms, 그 걸음 동안 샘플 유실 없음. 아니면 `is_valid=false`로 보냅니다.
+고정된 `adc > 300` 기준은 실제 인솔에서 쓸 수 없었습니다. 발을 들어도 깔창 눌림 때문에 값이 남아(왼발 M5는 최솟값이 약 700) 발이 떨어지는 순간이 발마다 5번뿐이었습니다. 그래서 **움직이는 기준선**을 씁니다. 모두 실시간(지나간 샘플만)으로 계산합니다.
+
+- 발마다 세 채널 전도도 합 `Gs`를 씁니다. `base` = 최근 2초 `Gs` 최솟값, `peak` = 최근 3초 `Gs` 최댓값
+- 닿음: `Gs > base + 0.30 × (peak − base)` / 떨어짐: `Gs < base + 0.15 × (peak − base)` (켜짐·꺼짐 값을 달리해 떨림을 막음)
+- `peak − base`가 최소 폭(`minSwingUs`)보다 작으면(가만히 서 있음·앉음) 새 걸음으로 세지 않습니다. 연결 직후 1.5초는 기준선만 모읍니다.
+- 착지 유형: 채널마다 자기 바닥값·봉우리로 켜짐을 판단해서(M5처럼 바닥값이 높은 채널 때문에 항상 앞꿈치가 되지 않게) H가 앞발(M1·M5)보다 먼저 켜지면 `heel`, 앞발이 먼저면 `forefoot`, 20ms 이내면 `unclear`
+- 걸음마다: `contact_at`(UTC), `stance_ms`, `swing_ms`(다음 닿음까지), `stride_ms`(같은 발 다음 닿음까지), 채널별 최대 전도도(`peak_*_us`), 닿은 동안 전도도 합(`contact_*_sum_us`)
+- **`contact_*_sum_us`는 샘플 합입니다. 샘플링 속도는 `session_devices.sample_rate_hz`를 참고하세요.** (50/100/200Hz에 따라 같은 걸음도 합이 달라집니다.)
+- 유효 걸음: stance 200~2000ms, stride 600~2500ms, 그 걸음 동안 샘플 유실 없음. 아니면 `is_valid=false`로 보냅니다. 화면의 "오늘 걸음"은 디딘 시간이 정상 범위(0.2~2초)인 걸음만 셉니다.
 - 직전 걸음은 같은 발의 다음 닿음이 와야 확정됩니다. 연결이 끊길 때 진행 중이던 걸음은 stride가 없어 무효로 보냅니다.
-- 기준값은 모두 `config.js`의 `STEP_RULES`에 있고 [확인 필요]입니다. 떨어진 뒤 세 채널이 모두 300 이하가 되어야 다음 닿음을 받는 규칙도 [확인 필요]입니다.
+- 기준값은 모두 `config.js`의 `STEP_RULES`에 있고 [확인 필요]입니다. 실제 걸음 기록 2개로 한 번 맞췄습니다(`docs/minjuyang726/06_인솔_걸음_판정과_업로드.md`).
 
 ## 서버 업로드 (`sync.js`, API-07 `POST /api/participants/{p}/sync`)
 
