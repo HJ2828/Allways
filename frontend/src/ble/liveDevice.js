@@ -59,20 +59,30 @@ function footCard(foot, now) {
   };
 }
 
-// 센서 상태: 앞발 안쪽(M1)·앞발 바깥쪽(M5)·뒤꿈치(H) 순서. 최근 10초에 포화(adc ≥ 4090)가 있으면 'saturated'.
-function sensorStates(recent) {
+// 센서 상태: 앞발 안쪽(M1)·앞발 바깥쪽(M5)·뒤꿈치(H) 순서.
+// 단선 의심(sensorHealth.js)이면 'broken', 최근 10초에 포화(adc ≥ 4090)가 있으면 'saturated'.
+function sensorStates(recent, broken = [false, false, false]) {
   return [1, 2, 0].map((channel) =>
-    isSaturated(recent, channel) ? 'saturated' : 'normal',
+    broken[channel]
+      ? 'broken'
+      : isSaturated(recent, channel)
+        ? 'saturated'
+        : 'normal',
   );
 }
 
 // 시연 데이터의 default 와 같은 모양. 한쪽도 연결되지 않았으면 null(가짜 데이터를 씁니다).
-export function liveOverview(snap, recentBySide, now = Date.now()) {
+export function liveOverview(
+  snap,
+  recentBySide,
+  now = Date.now(),
+  brokenBySide = {},
+) {
   const indicator = liveConnection(snap);
   if (indicator === 'both-off') return null;
   const details = {
-    left: sensorStates(recentBySide.left),
-    right: sensorStates(recentBySide.right),
+    left: sensorStates(recentBySide.left, brokenBySide.left),
+    right: sensorStates(recentBySide.right, brokenBySide.right),
   };
   const ok = [...details.left, ...details.right].every((s) => s === 'normal');
   const last = Math.max(

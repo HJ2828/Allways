@@ -1,7 +1,7 @@
 import { deviceStatus } from '../mocks/common.js';
 import { deviceOverview, insolePairing } from '../mocks/device.js';
 import { respond } from './respond.js';
-import { ble, isLiveDevice, liveBuffer } from '../ble/index.js';
+import { ble, isLiveDevice, liveBuffer, sensorHealth } from '../ble/index.js';
 import {
   liveConnection,
   liveFootContact,
@@ -50,7 +50,10 @@ export function getInsolePairing() {
 export function getDeviceOverview(state = 'default') {
   // 특정 Figma 프레임(state)을 연 경우는 시연 데이터를 그대로 보여 줍니다.
   if (state === 'default' && isLiveDevice()) {
-    const live = liveOverview(ble.getSnapshot(), recentBySide());
+    const live = liveOverview(ble.getSnapshot(), recentBySide(), Date.now(), {
+      left: sensorHealth.left.broken(),
+      right: sensorHealth.right.broken(),
+    });
     if (live) return respond(live);
   }
   return respond(deviceOverview[state] ?? deviceOverview.default);
