@@ -8,6 +8,8 @@ import Card from '../../components/Card.jsx';
 import { canUploadSteps } from '../../api/syncStatus.js';
 import { useBle } from '../../hooks/useBle.js';
 import { useSyncStatus } from '../../hooks/useSyncStatus.js';
+import { useTestMode } from '../../hooks/useTestMode.js';
+import { testMode } from '../../ble/testMode.js';
 import styles from './BleRawPage.module.css';
 
 // 개발·시연자 확인용 페이지 (/dev/ble). 실제 서비스 화면이 아닙니다.
@@ -42,6 +44,7 @@ export default function BleRawPage() {
   const sync = useSyncStatus();
   const upload = canUploadSteps();
   const participant = currentParticipant();
+  const testOn = useTestMode();
   const support = ble.getSupport();
   const [dates, setDates] = useState([]);
   const [date, setDate] = useState('');
@@ -95,10 +98,26 @@ export default function BleRawPage() {
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>인솔 연결 · 원시 CSV</h1>
-      {participant !== 'LOCAL' && (
+      <label className={styles.testMode}>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={testOn}
+          onChange={(event) => testMode.set(event.target.checked)}
+        />
+        <span>시험 모드(서버에 올리지 않음)</span>
+      </label>
+      {participant !== 'LOCAL' && !testOn && (
         <p role="alert" className={styles.warn}>
           지금 기록은 서버에 올라갑니다 ({participant}). 시험 동작은 시연자
-          기록에 섞이니, 시험할 때는 로그아웃하고 하세요.
+          기록에 섞이니, 시험할 때는 위의 시험 모드를 켜세요.
+        </p>
+      )}
+      {testOn && (
+        <p className={styles.note}>
+          시험 모드가 켜져 있어요. 연결·걸음 판정·원시 CSV 저장은 그대로이고, 이
+          동안의 걸음은 서버로 보내지 않아요. 이미 대기 중인 묶음은 그대로 두고,
+          모드를 끄면 다시 보내요.
         </p>
       )}
       {!support.ok && (
