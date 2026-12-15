@@ -36,10 +36,12 @@ export const STEP_RULES = Object.freeze({
   gyroLookbackMs: 1500, // 직전 떨어짐이 아직 없을 때 회전을 보는 최근 구간
   warmupMs: 1500, // 연결 직후 이 시간 동안은 기준선을 모으기만 하고 걸음으로 세지 않음
   channelMinUs: 60, // 착지 유형: 채널의 (peak − base)가 이보다 작으면 그 채널은 닿지 않은 것으로 봄 (G, µS)
-  strikeEqualMs: 30, // [확인 필요] 뒤꿈치와 앞발이 이 시간 안에 닿으면 착지 유형을 unclear 로 봄
-  strikeOnRatio: 0.2, // [확인 필요] 착지 유형: 채널이 바닥값 위로 (최근 걸음 봉우리 중앙값)의 이만큼을 넘으면 닿은 것으로 봄
-  strikeHistory: 10, // [확인 필요] 착지 유형 기준으로 쓰는 최근 걸음 수
-  strikeMinHistory: 3, // 이보다 걸음 기록이 적으면(처음 몇 걸음) 최근 peakWindowMs 봉우리를 대신 씀
+  strikeMethod: 'recent3s', // [확인 필요] 착지 유형 방식: 'recent3s'(최근 3초 범위의 onRatio, 기본) | 'median10'(최근 10걸음 봉우리 중앙값의 strikeMedianOnRatio)
+  strikeEqualMs: 20, // 'recent3s': 뒤꿈치와 앞발이 이 시간 안에 닿으면 착지 유형을 unclear 로 봄
+  strikeMedianOnRatio: 0.2, // 'median10': 채널이 바닥값 위로 (최근 걸음 봉우리 중앙값)의 이만큼을 넘으면 닿은 것으로 봄
+  strikeMedianEqualMs: 30, // 'median10': 뒤꿈치와 앞발이 이 시간 안에 닿으면 unclear
+  strikeHistory: 10, // 'median10': 기준으로 쓰는 최근 걸음 수
+  strikeMinHistory: 3, // 'median10': 이보다 걸음 기록이 적으면(처음 몇 걸음) 최근 peakWindowMs 봉우리를 대신 씀
   maxLossRunSamples: 3, // [확인 필요] 한 걸음 안의 연속 샘플 결손이 이 개수(30ms) 이하면 유효 유지
   maxLossTotalSamples: 5, // [확인 필요] 한 걸음 전체 샘플 결손이 이 개수 이하면 유효 유지
   strikeLookbackMs: 150, // 발 닿음보다 이만큼 앞서 닿은 채널까지 첫 닿음으로 인정

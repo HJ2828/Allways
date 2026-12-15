@@ -12,8 +12,10 @@ import { toG } from './decoder.js';
 //   peak − base 가 minSwingUs 보다 작으면(가만히 서 있음·앉음) 새 걸음으로 세지 않음
 //   회전 센서: 닿음을 인정하기 전에, 직전 떨어짐 이후(없으면 최근 gyroLookbackMs)의 회전 크기 √(gx²+gy²+gz²) 최댓값이
 //   minSwingGyroDps 이상일 때만 걸음으로 셈 (제자리 체중 이동·앉았다 일어서기는 압력만 흔들리고 발이 거의 안 돌아감)
-// 착지 유형: 채널마다 자기 바닥값 위로 '최근 10걸음 봉우리 중앙값'의 20%를 먼저 넘는 곳으로 판정합니다
-// (바닥값이 높은 채널 때문에 한쪽으로 쏠리지 않게). 뒤꿈치가 앞쪽보다 strikeEqualMs 이상 먼저면 heel, 반대면 forefoot, 그 사이는 unclear.
+// 착지 유형: 채널마다 자기 바닥값을 기준으로 켜짐 시각을 보고(바닥값이 높은 채널 때문에 한쪽으로 쏠리지 않게),
+// 뒤꿈치가 앞쪽보다 equalMs 보다 먼저면 heel, 반대면 forefoot, 그 사이는 unclear. 방식은 STEP_RULES.strikeMethod 로 고릅니다.
+//   'recent3s'(기본): 최근 3초 범위(peak − base)의 onRatio(30%)를 넘는 때, equalMs = strikeEqualMs(20ms)
+//   'median10': 최근 10걸음 채널별 봉우리 중앙값의 strikeMedianOnRatio(20%)를 넘는 때, equalMs = strikeMedianEqualMs(30ms)
 // 유효 걸음: 디딘 시간이 범위 안이고(주기를 모르는 마지막 걸음 포함, 그때 stride 는 비움), 샘플 결손이 짧음
 //   (연속 maxLossRunSamples 이하이고 걸음 전체 maxLossTotalSamples 이하).
 // 기준값은 모두 config.js 의 STEP_RULES ([확인 필요]).
@@ -68,6 +70,7 @@ export function createStepDetector(
   let stepNo = 0;
   let cur = null; // 닿아 있는 걸음
   let pending = null; // 떨어졌고 다음 닿음을 기다리는 걸음
+  const median10 = rules.strikeMethod === 'median10';
   let carryLoss = 0; // 이번 묶음에서 빠진 샘플 수 (이 묶음 안에서 새로 시작하는 걸음도 영향을 받음)
   const peakHistory = KEYS.map(() => []); // 채널별 최근 걸음 봉우리 (착지 유형 기준)
   const gyroRecent = slidingExtreme(rules.gyroLookbackMs, higher);
@@ -84,11 +87,14 @@ export function createStepDetector(
     const stance =
       step.liftAt == null ? null : Math.round(step.liftAt - step.contactAt);
     const tFore = Math.min(step.first.m1, step.first.m5);
+    const equalMs =
+      rules.strikeMethod === 'median10'
+        ? rules.strikeMedianEqualMs
+        : rules.strikeEqualMs;
     let strikeType = 'unclear';
     if (Number.isFinite(step.first.h) || Number.isFinite(tFore)) {
       const diff = tFore - step.first.h; // 앞발이 늦을수록 양수, 한쪽만 닿았으면 ±Infinity
-      if (Math.abs(diff) > rules.strikeEqualMs)
-        strikeType = diff > 0 ? 'heel' : 'forefoot';
+      if (Math.abs(diff) > equalMs) strikeType = diff > 0 ? 'heel' : 'forefoot';
     }
     const inRange = (v, [lo, hi]) => v != null && v >= lo && v <= hi;
     // 짧은 결손은 허용: 연속 maxLossRunSamples 이하, 걸음 전체 maxLossTotalSamples 이하
@@ -159,18 +165,26 @@ export function createStepDetector(
       const peak = total.peak.push(t, gs);
       const swing = peak - base;
 
-      // 착지 유형용 채널별 켜짐: 자기 바닥값 위로 '최근 걸음 봉우리 중앙값'의 strikeOnRatio(20%)를 넘는 때.
-      // 걸음 기록이 모자라면(처음 몇 걸음) 최근 peakWindowMs 봉우리를 대신 씁니다.
+      // 착지 유형용 채널별 켜짐 (자기 바닥값을 뺌)
       const on = chan.map((c, i) => {
         const cb = c.base.push(t, g[i]);
         const cp = c.peak.push(t, g[i]);
-        const hist = peakHistory[i];
-        const ref = hist.length >= rules.strikeMinHistory ? median(hist) : cp;
-        const range = ref - cb;
         const wasOn = c.onSince != null;
-        const hi = cb + rules.strikeOnRatio * range;
-        const lo = cb + 0.5 * rules.strikeOnRatio * range;
-        if (range < rules.channelMinUs)
+        let range, hi, lo;
+        if (median10) {
+          // 최근 걸음 봉우리 중앙값 기준. 걸음 기록이 모자라면(처음 몇 걸음) 최근 peakWindowMs 봉우리를 대신 씀
+          const hist = peakHistory[i];
+          range =
+            (hist.length >= rules.strikeMinHistory ? median(hist) : cp) - cb;
+          hi = cb + rules.strikeMedianOnRatio * range;
+          lo = cb + 0.5 * rules.strikeMedianOnRatio * range;
+        } else {
+          // 최근 peakWindowMs 범위 기준
+          range = cp - cb;
+          hi = cb + Math.max(rules.channelMinUs, rules.onRatio * range);
+          lo = cb + Math.max(rules.channelMinUs * 0.5, rules.offRatio * range);
+        }
+        if (median10 && range < rules.channelMinUs)
           c.onSince = null; // 거의 안 눌리는 채널(단선 포함)은 닿은 것으로 보지 않음
         else if (!wasOn && g[i] > hi) c.onSince = t;
         else if (wasOn && g[i] < lo) c.onSince = null;

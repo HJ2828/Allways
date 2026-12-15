@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStepDetector } from './steps.js';
+import { STEP_RULES } from './config.js';
 import { toWireStep } from './sync.js';
 import { makeWave } from './wave.js';
 
@@ -258,4 +259,26 @@ test('같은 압력 흔들림이라도 회전이 기준 이상이면 걸음으�
   const detector = createStepDetector('left');
   const steps = [...detector.push(sway(100), 0), ...detector.interrupt()];
   assert.ok(steps.length > 10, `걸음 ${steps.length}`);
+});
+
+test('착지 유형 방식은 STEP_RULES.strikeMethod 로 고름 (기본 recent3s, median10도 같은 합성 걸음을 구분)', () => {
+  assert.equal(STEP_RULES.strikeMethod, 'recent3s');
+  for (const strikeMethod of ['recent3s', 'median10']) {
+    const rules = { ...STEP_RULES, strikeMethod };
+    for (const [first, expected] of [
+      ['heel', 'heel'],
+      ['fore', 'forefoot'],
+    ]) {
+      const detector = createStepDetector('left', { rules });
+      const out = [];
+      const samples = makeWave({ steps: walk(first, 8) });
+      for (let i = 0; i < samples.length; i += 2)
+        out.push(...detector.push(samples.slice(i, i + 2), 0));
+      out.push(...detector.interrupt());
+      assert.ok(
+        out.every((s) => s.strikeType === expected),
+        `${strikeMethod} ${first}`,
+      );
+    }
+  }
 });
