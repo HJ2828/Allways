@@ -13,6 +13,7 @@ import styles from './SessionGate.module.css';
 export default function SessionGate({
   children,
   onVisitorStart,
+  onSignIn,
   requiresAuth = false,
 }) {
   const participant = useSyncExternalStore(
@@ -31,6 +32,7 @@ export default function SessionGate({
     setMessage('');
     try {
       await signInTester(inputs.get('email'), inputs.get('password'));
+      onSignIn?.();
     } catch (error) {
       setMessage(
         error.code === 'invalid_credentials' ||

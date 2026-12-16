@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { ROUTES } from './routes.js';
 import AppLayout from './AppLayout.jsx';
 import WalkPage from '../pages/S03-walk/index.jsx';
+import OnboardingPage from '../pages/S00-onboarding/index.jsx';
 import SummaryPage from '../pages/S08-summary/index.jsx';
 import MyWalkPage from '../pages/S12-my-walk/index.jsx';
 import CalibrationPage from '../pages/S02-calibration/index.jsx';
@@ -24,6 +25,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <Navigate to={ROUTES.WALK} replace /> },
       { path: ROUTES.WALK, element: <WalkPage /> },
+      { path: ROUTES.ONBOARDING, element: <OnboardingPage /> },
       { path: ROUTES.VISITOR, element: <Navigate to={ROUTES.WALK} replace /> },
       { path: ROUTES.SUMMARY, element: <SummaryPage /> },
       { path: ROUTES.MY_WALK, element: <MyWalkPage /> },

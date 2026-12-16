@@ -17,7 +17,7 @@ const INSOLES = [
   { side: 'right', deviceName: 'INSOLE-R' },
 ];
 
-export default function ReconnectView({ initialPhase = 'intro' }) {
+export default function ReconnectView({ initialPhase = 'intro', continueToMyWalk = false }) {
   const navigate = useNavigate();
   const feet = useBleDevice();
   const [phase, setPhase] = useState(initialPhase);
@@ -32,6 +32,22 @@ export default function ReconnectView({ initialPhase = 'intro' }) {
   const done = INSOLES.every(({ side }) => feet[side].status === 'connected');
   const choosing = INSOLES.some(({ side }) => feet[side].status === 'connecting');
   const motion = leaving ? null : done ? 'dance-rhythm' : phase !== 'intro' ? 'loading' : 'greet';
+
+  function finishConnection() {
+    if (!continueToMyWalk) {
+      navigate(ROUTES.DEVICE, { replace: true });
+      return;
+    }
+    const currentFeet = deviceConnection.getState();
+    if (!INSOLES.every(({ side }) => currentFeet[side].status === 'connected')) {
+      setLeaving(false);
+      return;
+    }
+    navigate(ROUTES.MY_WALK, {
+      replace: true,
+      state: { returnTo: ROUTES.DEVICE },
+    });
+  }
 
   function select(side) {
     if (feet[side].status === 'connecting') return;
@@ -49,7 +65,7 @@ export default function ReconnectView({ initialPhase = 'intro' }) {
         <IeumiSwitch
           motion={motion}
           size={230}
-          onStand={() => navigate(ROUTES.DEVICE, { replace: true })}
+          onStand={finishConnection}
         />
       </div>
       {phase === 'intro' ? (
@@ -86,7 +102,7 @@ export default function ReconnectView({ initialPhase = 'intro' }) {
                     <button
                       type="button"
                       className={`${styles.tag} ${connected ? '' : styles.searchingTag}`}
-                      disabled={choosing}
+                      disabled={choosing || (continueToMyWalk && leaving)}
                       onClick={() => select(insole.side)}
                       aria-label={`${insole.side === 'left' ? '왼발' : '오른발'} 인솔 ${connected ? '다시 연결' : '연결'}`}
                     >
@@ -98,7 +114,12 @@ export default function ReconnectView({ initialPhase = 'intro' }) {
             </ul>
           </Card>
           <BottomActions>
-            <Button onClick={() => setLeaving(true)}>기기로 돌아가기</Button>
+            <Button
+              disabled={continueToMyWalk && (!done || leaving)}
+              onClick={() => setLeaving(true)}
+            >
+              {continueToMyWalk ? '내 걸음 만들기' : '기기로 돌아가기'}
+            </Button>
           </BottomActions>
         </>
       )}

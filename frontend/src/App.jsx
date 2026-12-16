@@ -14,6 +14,8 @@ const returnToVisitor = () =>
 const openConsent = () =>
   router.navigate({ pathname: ROUTES.VISITOR, search: '?state=consent' });
 const openWalk = () => router.navigate(ROUTES.WALK, { replace: true });
+const openOnboarding = () =>
+  router.navigate(ROUTES.ONBOARDING, { replace: true });
 
 function App() {
   const participant = useSyncExternalStore(
@@ -49,6 +51,7 @@ function App() {
   return (
     <SessionGate
       onVisitorStart={startVisitor}
+      onSignIn={protectedDevRoute ? undefined : openOnboarding}
       requiresAuth={protectedDevRoute}
     >
       <RouterProvider router={router} />
