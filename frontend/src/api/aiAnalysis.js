@@ -59,6 +59,7 @@ export function getAIAnalysisComparison(beforeDate, afterDate, signal) {
       ...day,
       name: day.label.split('(')[0],
       heelPercent: null,
+      aiAnalysis: null,
       activity: null,
       hourlyActivity: null,
       selectedActivity: null,

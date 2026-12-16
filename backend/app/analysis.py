@@ -4,7 +4,7 @@
   (measurement_context='daily_walk')만 모으므로 여기서 다시 거르지 않습니다.
 - 체험자(visitor)는 403 analysis_unavailable (FR-UU-407: 체험자 분석 기록은 만들지 않음).
 - AI 요약은 이 응답에 넣지 않고 analysis/compare/summary, analysis/daily가 따로 돌려줍니다 (FR-AD-505, NFR-TS-020: 숫자 카드가 AI 때문에 늦어지지 않게).
-  ai_analysis(보행 AI 모델)는 뒤 단계에서 채우며 지금은 null입니다.
+  ai_analysis(보행 AI 모델)는 compare 응답에서 두 날짜의 최근 실행 요약(a, b)입니다. 둘 다 없으면 null (ai_analysis.py).
 """
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 from fastapi import Query, Response
 from pydantic import BaseModel
 
-from . import ai_summary, sentences
+from . import ai_analysis, ai_summary, sentences
 from .auth import AccessError
 from .config import settings
 from .db import Conn
@@ -78,7 +78,7 @@ class Compare(BaseModel):
     hourly: list[HourlyRow]
     rhythm: list[RhythmRow]
     headlines: Headlines
-    ai_analysis: dict | None = None  # 4단계: 보행 AI 모델
+    ai_analysis: dict | None = None  # 보행 AI 모델 하루 분석: {"a": 요약|null, "b": 요약|null}, 둘 다 없으면 null
 
 
 # ---------------------------------------------------------------- 도우미
@@ -228,9 +228,12 @@ def analysis_compare(
     else:
         rhythm_text = sentences.safe(sentences.ANALYSIS_COLLECTING)
 
+    ai = ai_analysis.summaries_for(conn, participant, dates)
+    ai_block = None if ai[date_a] is None and ai[date_b] is None else {
+        "a": ai[date_a] and ai[date_a].model_dump(mode="json"), "b": ai[date_b] and ai[date_b].model_dump(mode="json")}
     response.headers["Cache-Control"] = "no-store"
     return Compare(days=days, hourly=hourly, rhythm=rhythm,
-                   headlines=Headlines(amount=amount, strike=strike, rhythm=rhythm_text))
+                   headlines=Headlines(amount=amount, strike=strike, rhythm=rhythm_text), ai_analysis=ai_block)
 
 
 @router.get("/api/participants/{participant_id}/analysis/compare/summary")

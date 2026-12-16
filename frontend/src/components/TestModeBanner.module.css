@@ -1,0 +1,14 @@
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-test-banner);
+  box-sizing: border-box;
+  max-width: var(--screen-max-width);
+  margin: 0 auto;
+  padding: var(--spacing-sm) var(--spacing-lg);
+  text-align: center;
+  font-weight: 700;
+  color: var(--color-text-warning);
+  background: var(--color-bg-warning-subtle);
+  border-bottom: 2px solid var(--color-text-warning);
+}

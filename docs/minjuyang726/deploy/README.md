@@ -13,14 +13,14 @@
 | 도구 | 상태(2026-12-14 이 PC) | 설치 |
 | --- | --- | --- |
 | Docker | 설치됨 (29.6.2) | — |
-| AWS CLI | **없음** | `winget install Amazon.AWSCLI` 후 새 터미널에서 `aws --version` |
-| Lightsail 컨테이너 푸시 플러그인 (`lightsailctl`) | **없음** | AWS 문서 "Install the Lightsail Control plugin"을 따라 설치 |
+| AWS CLI | 설치됨 (2.43.7, `C:\Program Files\Amazon\AWSCLIV2\`) | 새 터미널에서 `aws --version` |
+| Lightsail 컨테이너 푸시 플러그인 (`lightsailctl`) | 설치됨 (v1.0.8, `C:\Temp\lightsailctl\`, 사용자 PATH 등록) | 새 터미널에서 `lightsailctl --version`. 안 나오면 터미널을 새로 열거나 VS Code를 다시 켬 |
 | AWS 계정 + 접속 키 | 사용자 준비 | `aws configure`로 한 번 입력 (키는 내 PC에만 저장, 채팅·커밋에 쓰지 않음) |
 
 ## 2. 서버: Lightsail 컨테이너 서비스
 
 ### 2-1. 리전
-**서울(`ap-northeast-2`)을 씁니다.** AWS 문서 확인 결과: 컨테이너 서비스는 Lightsail이 제공되는 모든 리전에서 만들 수 있고, Lightsail 리전 목록에 서울이 있습니다 ([Regions and Availability Zones for Lightsail](https://docs.aws.amazon.com/lightsail/latest/userguide/understanding-regions-and-availability-zones-in-amazon-lightsail.html), [컨테이너 서비스 안내](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-container-services.html)). 서울만 따로 "컨테이너 가능"이라고 적은 문서는 못 찾았으므로, 서비스 만들기 화면의 리전 선택에서 서울이 보이는지 한 번 확인합니다 **[확인 필요]**.
+처음엔 서울(`ap-northeast-2`)을 쓰려 했으나 학교 AWS 계정 정책으로 서울에서 Lightsail 컨테이너를 만들 수 없어 시드니(`ap-southeast-2`)를 씁니다. DB(Supabase)는 서울입니다.
 
 ### 2-2. 이미지 만들기 (저장소 맨 위 폴더에서)
 ```bash
@@ -32,8 +32,8 @@ docker build -f backend/Dockerfile -t allways-api:local .
 ### 2-3. 서비스 만들고 이미지 올리기
 콘솔(Lightsail > Containers > Create container service)에서 만들거나 CLI로 만듭니다.
 ```bash
-aws lightsail create-container-service --service-name allways-api --power nano --scale 1 --region ap-northeast-2
-aws lightsail push-container-image --service-name allways-api --label api --image allways-api:local --region ap-northeast-2
+aws lightsail create-container-service --service-name allways-api --power nano --scale 1 --region ap-southeast-2
+aws lightsail push-container-image --service-name allways-api --label api --image allways-api:local --region ap-southeast-2
 ```
 푸시가 끝나면 `:allways-api.api.1` 같은 이미지 이름이 출력됩니다. 이 이름을 다음 단계에서 씁니다.
 - 용량은 `nano`로 시작할 수 있지만 메모리가 512MB입니다. 느리거나 재시작되면 `micro`(1GB)로 올립니다 (비용은 6절).
@@ -52,7 +52,7 @@ aws lightsail push-container-image --service-name allways-api --label api --imag
 저장하고 배포(Save and deploy)를 누르면 몇 분 뒤 상태가 Running이 됩니다.
 
 ### 2-5. 기본 HTTPS 주소 확인
-서비스 화면의 **Public domain**이 `https://allways-api.<무작위>.ap-northeast-2.cs.amazonlightsail.com` 형태의 기본 주소입니다 (HTTPS 인증서 자동 포함, 별도 도메인 불필요). 이 주소를 메모해 둡니다 (비밀 아님).
+서비스 화면의 **Public domain**이 `https://allways-api.<무작위>.ap-southeast-2.cs.amazonlightsail.com` 형태의 기본 주소입니다 (HTTPS 인증서 자동 포함, 별도 도메인 불필요). 이 주소를 메모해 둡니다 (비밀 아님).
 ```bash
 curl https://<기본 주소>/health      # {"ok":true}
 curl https://<기본 주소>/api/health  # {"ok":true,"data_source":"real"} (DB까지 확인)

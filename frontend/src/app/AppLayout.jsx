@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from 'react-router';
 import BottomNav from '../components/BottomNav.jsx';
+import TestModeBanner from '../components/TestModeBanner.jsx';
 import { ROUTES_WITH_BOTTOM_NAV } from './routes.js';
 import styles from './AppLayout.module.css';
 
@@ -10,6 +11,7 @@ function AppLayout() {
 
   return (
     <div className={styles.backdrop}>
+      <TestModeBanner />
       <div
         className={
           hasBottomNav ? `${styles.frame} ${styles.withNav}` : styles.frame

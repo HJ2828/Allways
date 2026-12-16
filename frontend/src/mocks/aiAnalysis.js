@@ -54,6 +54,11 @@ export const analysisRecords = {
   '2026-12-03': {
     steps: 4825,
     heelPercent: 74,
+    aiAnalysis: {
+      left: { method: 'model', steps: 2412 },
+      right: { method: 'model', steps: 2413 },
+      warnings: [],
+    },
     activity: activityBefore,
     hourlyActivity: hourly(activityBefore, stepsBefore),
     selectedActivity: { fromHour: 16, walkMinutes: 12, steps: 125 },
@@ -79,6 +84,11 @@ export const analysisRecords = {
   '2026-12-17': {
     steps: 7537,
     heelPercent: 80,
+    aiAnalysis: {
+      left: { method: 'model', steps: 3748 },
+      right: { method: 'rule', steps: 3789 },
+      warnings: ['오른발 센서 신호가 일부 끊겼어요.'],
+    },
     activity: activityAfter,
     hourlyActivity: hourly(activityAfter, stepsAfter),
     selectedActivity: { fromHour: 16, walkMinutes: 23, steps: 346 },

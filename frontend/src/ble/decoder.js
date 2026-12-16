@@ -1,93 +1,96 @@
-const FORMAT_SPEC = Object.freeze({
-  0x01: { kind: 'standard', sampleCount: 1, sampleBytes: 15, intervalMs: 20 },
-  0x02: { kind: 'standard', sampleCount: 2, sampleBytes: 18, intervalMs: 10 },
-  0x04: { kind: 'standard', sampleCount: 4, sampleBytes: 18, intervalMs: 5 },
-  0x11: { kind: 'clip', sampleCount: 1, sampleBytes: 12, intervalMs: 20 },
-  0x12: { kind: 'clip', sampleCount: 2, sampleBytes: 12, intervalMs: 10 },
-  0x14: { kind: 'clip', sampleCount: 4, sampleBytes: 12, intervalMs: 5 },
-});
+import { R_OHM } from './config.js';
 
-function asDataView(value) {
-  if (value instanceof DataView) return value;
-  if (value instanceof ArrayBuffer)
-    return new DataView(value);
-  if (ArrayBuffer.isView(value))
-    return new DataView(value.buffer, value.byteOffset, value.byteLength);
-  throw new TypeError('BLE 데이터는 DataView여야 합니다.');
-}
+// 설명서 "디코더와 시간 복원"의 makeDecoder·toG를 그대로 옮겼습니다. (고치지 않습니다.)
+const PERIOD_MS = {
+  0x14: 5,
+  0x12: 10,
+  0x11: 20, // 클립
+  0x04: 5,
+  0x02: 10,
+  0x01: 20,
+}; // 인솔
 
-export function toHex(value) {
-  const view = asDataView(value);
-  return Array.from(new Uint8Array(view.buffer, view.byteOffset, view.byteLength))
-    .map((byte) => byte.toString(16).padStart(2, '0').toUpperCase())
-    .join(' ');
-}
+export function makeDecoder(side) {
+  let t0 = null,
+    prevSeq = null,
+    n = 0,
+    lastFmt = null;
+  return function decode(dv) {
+    const fmt = dv.getUint8(0),
+      seq = dv.getUint16(1, true);
+    const period = PERIOD_MS[fmt];
+    const insole = fmt < 0x10;
+    const pB = insole ? (fmt === 0x01 ? 1 : 2) : 0; // 압력 1개 바이트 수
+    const S = 3 * pB + 12; // 샘플 1개 크기
+    const N = (dv.byteLength - 3) / S;
+    if (!period || !Number.isInteger(N)) return { samples: [], lost: 0 };
 
-function readSample(view, offset, format) {
-  const pressure =
-    format.kind === 'standard'
-      ? format.sampleBytes === 15
-        ? {
-            heel: view.getUint8(offset) * 16,
-            forefootInner: view.getUint8(offset + 1) * 16,
-            forefootOuter: view.getUint8(offset + 2) * 16,
-          }
-        : {
-            heel: view.getUint16(offset, true),
-            forefootInner: view.getUint16(offset + 2, true),
-            forefootOuter: view.getUint16(offset + 4, true),
-          }
-      : null;
-  const imuOffset = offset + (pressure ? (format.sampleBytes === 15 ? 3 : 6) : 0);
-  return {
-    pressure,
-    accelerometer: {
-      x: view.getInt16(imuOffset, true) * 0.000488,
-      y: view.getInt16(imuOffset + 2, true) * 0.000488,
-      z: view.getInt16(imuOffset + 4, true) * 0.000488,
-    },
-    gyroscope: {
-      x: view.getInt16(imuOffset + 6, true) * 0.07,
-      y: view.getInt16(imuOffset + 8, true) * 0.07,
-      z: view.getInt16(imuOffset + 10, true) * 0.07,
-    },
+    let lost = 0;
+    if (t0 === null || fmt !== lastFmt) {
+      t0 = performance.now();
+      n = 0;
+      lastFmt = fmt;
+    } else {
+      const d = (seq - prevSeq + 65536) % 65536;
+      lost = Math.max(0, d - 1) * N;
+      n += d;
+    }
+    prevSeq = seq;
+
+    const samples = [];
+    for (let k = 0; k < N; k++) {
+      const o = 3 + S * k,
+        q = o + 3 * pB;
+      const p = insole
+        ? [0, 1, 2].map((i) =>
+            pB === 2 ? dv.getUint16(o + 2 * i, true) : dv.getUint8(o + i) * 16,
+          )
+        : null; // [H, M1, M5] ADC
+      samples.push({
+        side,
+        t: t0 + (n * N + k) * period,
+        p,
+        acc: [0, 2, 4].map((i) => dv.getInt16(q + i, true) * 0.000488),
+        gyr: [6, 8, 10].map((i) => dv.getInt16(q + i, true) * 0.07),
+      });
+    }
+    return { samples, lost };
   };
 }
 
-export function decodePacket(value, receivedAtMs = Date.now()) {
-  const view = asDataView(value);
-  if (view.byteLength < 3) throw new Error('BLE 패킷이 너무 짧습니다.');
-
-  const formatCode = view.getUint8(0);
-  const format = FORMAT_SPEC[formatCode];
-  if (!format) throw new Error(`지원하지 않는 패킷 형식입니다: 0x${formatCode.toString(16)}`);
-
-  const expectedLength = 3 + format.sampleCount * format.sampleBytes;
-  if (view.byteLength !== expectedLength) {
-    throw new Error(
-      `패킷 길이가 맞지 않습니다. 현재 ${view.byteLength}바이트, 예상 ${expectedLength}바이트`,
-    );
-  }
-
-  const samples = Array.from({ length: format.sampleCount }, (_, index) => ({
-    ...readSample(view, 3 + index * format.sampleBytes, format),
-    offsetMs: index * format.intervalMs,
-  }));
-
-  return {
-    formatCode,
-    kind: format.kind,
-    sequence: view.getUint16(1, true),
-    sampleCount: format.sampleCount,
-    intervalMs: format.intervalMs,
-    samples,
-    receivedAtMs,
-    hex: toHex(view),
-  };
+// 압력 ADC → 전도도(µS), 힘에 거의 비례
+export function toG(adc, r) {
+  if (adc < 50) return 0;
+  return (1e6 * Math.min(adc, 4094)) / (r * (4095 - Math.min(adc, 4094)));
 }
 
-export function countLostPackets(previousSequence, currentSequence) {
-  if (previousSequence == null) return 0;
-  const difference = (currentSequence - previousSequence + 65536) % 65536;
-  return difference > 0 ? difference - 1 : 0;
+// 채널별 전도도. 저항은 R_OHM 설정에서 읽습니다. 압력이 없는 클립 샘플이면 null.
+export function toGroup(p, r = R_OHM) {
+  if (!p) return null;
+  return { H: toG(p[0], r.H), M1: toG(p[1], r.M1), M5: toG(p[2], r.M5) };
+}
+
+// 위 디코더를 한 번 감싸서 CSV·화면이 쓰는 형태로 돌려줍니다.
+//   tsMs = performance.timeOrigin + 샘플 시각(t)  → UTC 밀리초
+//   seq·fmt는 패킷 첫 3바이트에서 다시 읽습니다. (makeDecoder 안은 건드리지 않습니다.)
+export function createPacketDecoder(side) {
+  const decode = makeDecoder(side);
+  return function decodePacket(dv) {
+    const { samples, lost } = decode(dv);
+    if (!samples.length) return { samples, lost };
+    const fmt = dv.getUint8(0);
+    const seq = dv.getUint16(1, true);
+    return {
+      lost,
+      samples: samples.map((s) => ({
+        side: s.side,
+        tsMs: performance.timeOrigin + s.t,
+        seq,
+        fmt,
+        p: s.p,
+        acc: s.acc,
+        gyr: s.gyr,
+      })),
+    };
+  };
 }

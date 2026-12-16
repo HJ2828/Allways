@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from .config import settings
 from .auth import AccessError
 from .participant_access import block_legacy_contract, router as participant_router
-from . import analysis, change_notices, demo_runs, game_results, hourly_walk, intake, measurement_profiles, outings, participant_lifecycle, participant_reports, record_deletion, today_walk
+from . import ai_analysis, analysis, change_notices, demo_runs, game_results, hourly_walk, intake, measurement_profiles, outings, participant_lifecycle, participant_reports, record_deletion, today_walk
 from .db import Conn, ParticipantId, ensure_participant
 from . import sentences
 from .change import router as change_router

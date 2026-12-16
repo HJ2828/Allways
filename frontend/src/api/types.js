@@ -218,6 +218,22 @@
  */
 
 /**
+ * @typedef {Object} StandingCalibrationChannel
+ * @property {'left' | 'right'} side
+ * @property {'H' | 'M1' | 'M5'} channel
+ * @property {number} rOhm 분압 저항(Ω)
+ * @property {number} gZeroUs 발 들기 전도도 중앙값(µS)
+ * @property {number} gStandUs 두 발 서기 전도도 중앙값(µS)
+ */
+
+/**
+ * @typedef {Object} StandingCalibrationDraft
+ * @property {string} clientCalibrationId 동일 측정 재저장에 재사용할 UUID
+ * @property {string} calibratedAt 두 발 서기 측정 완료 시각(ISO 8601)
+ * @property {StandingCalibrationChannel[]} channels
+ */
+
+/**
  * S-04 변화: 지표 한 줄의 비교 상태
  * @typedef {'collecting' | 'similar' | 'changed'} ChangeMetricStatus
  * collecting: 모으는 중 / similar: 비슷해요 / changed: 달라졌어요
@@ -303,6 +319,14 @@
  */
 
 /**
+ * @typedef {{method: 'model' | 'rule', steps: number}} AIAnalysisFoot
+ */
+
+/**
+ * @typedef {{left: AIAnalysisFoot, right: AIAnalysisFoot, warnings: string[]}} AIAnalysisStepCounts
+ */
+
+/**
  * @typedef {Object} AIAnalysisDay
  * @property {string} date YYYY-MM-DD
  * @property {string} label 날짜와 요일
@@ -310,6 +334,7 @@
  * @property {number} steps 비교 본문의 걸음 수
  * @property {number} walkMinutes 시간대별 기록 합계와 같은 하루 걷기 시간
  * @property {number | null} heelPercent 뒤꿈치 착지 비율
+ * @property {AIAnalysisStepCounts | null} aiAnalysis 날짜별로 발마다 사용한 계산 방식과 걸음 수
  * @property {number[] | null} activity 0~24시 1시간 간격 걷기 시간
  * @property {{fromHour:number,walkMinutes:number,steps:number}[] | null} hourlyActivity 24개 시간대의 걷기 시간·걸음 수
  * @property {{fromHour:number,walkMinutes:number,steps:number} | null} selectedActivity Figma의 16~17시 기록
@@ -323,7 +348,7 @@
  * @property {{walkMinutes:number,steps:number} | null} difference 기본 두 날짜의 시간대 합계에서 계산한 차이
  * @property {boolean} [comparable] 두 날짜 모두 서버의 비교 기준을 충족하는지
  * @property {{amount:string,strike:string,rhythm:string}} [headlines] 서버의 기록 비교 문장
- * @property {{modelSteps:number,ruleSteps:number} | null} [aiAnalysis] 보행 모델과 규칙의 걸음 합계
+ * @property {{modelSteps:number,ruleSteps:number} | null} [aiAnalysis] 이전 비교 응답의 걸음 합계 필드. 날짜별 결과는 before/after.aiAnalysis.
  */
 
 /**

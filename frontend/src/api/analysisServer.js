@@ -47,6 +47,10 @@ export async function getServerComparison(first, second, signal) {
     query: datePair(first, second),
     signal,
   });
+  return mapServerComparison(response);
+}
+
+export function mapServerComparison(response) {
   const days = response.days.map((day, index) => {
     const series = index === 0 ? 'a' : 'b';
     const hourlyActivity = response.hourly.map((row) => ({
@@ -61,6 +65,7 @@ export async function getServerComparison(first, second, signal) {
       walkMinutes: day.walk_minutes,
       comparable: day.comparable,
       heelPercent: day.heel_strike_pct,
+      aiAnalysis: analysisStepCounts(response.ai_analysis?.[series], day.date),
       hourlyActivity,
       activity: hourlyActivity.map((slot) => slot.walkMinutes),
       rhythm: response.rhythm.map((row) => ({
@@ -78,23 +83,30 @@ export async function getServerComparison(first, second, signal) {
     difference: null,
     comparable: days.every((day) => day.comparable),
     headlines: response.headlines,
-    aiAnalysis: analysisStepCounts(response.ai_analysis),
+    aiAnalysis: null, // 기존 합계 필드. 날짜별 값은 before/after.aiAnalysis에 있습니다.
   };
 }
 
-function analysisStepCounts(data) {
-  const counts = [
-    data?.model_steps_left,
-    data?.model_steps_right,
-    data?.rule_steps_left,
-    data?.rule_steps_right,
-  ];
-  if (!counts.every(Number.isInteger)) return null;
-  const [modelLeft, modelRight, ruleLeft, ruleRight] = counts;
-  return {
-    modelSteps: modelLeft + modelRight,
-    ruleSteps: ruleLeft + ruleRight,
-  };
+function analysisStepCounts(data, date) {
+  if (!data || data.local_date !== date) return null;
+  const left = analysisFoot(
+    data.event_method_left,
+    data.model_steps_left,
+    data.rule_steps_left,
+  );
+  const right = analysisFoot(
+    data.event_method_right,
+    data.model_steps_right,
+    data.rule_steps_right,
+  );
+  if (!left || !right) return null;
+  return { left, right, warnings: data.warnings };
+}
+
+function analysisFoot(method, modelSteps, ruleSteps) {
+  if (method !== 'model' && method !== 'rule') return null;
+  const steps = method === 'model' ? modelSteps : ruleSteps;
+  return Number.isInteger(steps) && steps >= 0 ? { method, steps } : null;
 }
 
 function summaryResponse(body) {

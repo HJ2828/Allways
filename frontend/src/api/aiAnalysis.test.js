@@ -14,6 +14,15 @@ test('기본 비교 값, 날짜 조합 검증, 없는 데이터와 기록 삭제
     assert.equal(days.length, 4);
     assert.equal(data.before.steps, 4825);
     assert.equal(data.after.steps, 7537);
+    assert.deepEqual(data.before.aiAnalysis?.left, {
+      method: 'model',
+      steps: 2412,
+    });
+    assert.deepEqual(data.after.aiAnalysis?.right, {
+      method: 'rule',
+      steps: 3789,
+    });
+    assert.equal(data.after.aiAnalysis?.warnings.length, 1);
     assert.equal(
       data.after.rhythm.find((slot) => slot.fromHour === 10).leftSec,
       0.85,
@@ -61,6 +70,8 @@ test('기본 비교 값, 날짜 조합 검증, 없는 데이터와 기록 삭제
     assert.equal(other.difference, null);
     assert.equal(other.before.rhythm, null);
     assert.equal(other.after.heelPercent, null);
+    assert.equal(other.before.aiAnalysis, null);
+    assert.equal(other.after.aiAnalysis, null);
     await assert.rejects(getAIAnalysisComparison('2026-12-17', '2026-12-17'));
     await assert.rejects(getAIAnalysisComparison('bad-input', '2026-12-17'));
     data.before.steps = 0;

@@ -16,6 +16,8 @@ export const ROUTES = Object.freeze({
   OUTING: '/outing',
   // 개발 확인용 (실제 화면 아님): 공통 컴포넌트 모음
   DEV_COMPONENTS: '/dev/components',
+  // 개발·시연자 확인용: 인솔 연결과 날짜별 원시 CSV 내려받기
+  DEV_BLE: '/dev/ble',
   DEV_BLE_FRONT_CHECK: '/dev/ble/frontcheck',
 });
 

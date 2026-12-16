@@ -27,14 +27,18 @@
   }
 }
 
-/* 제목 32 SemiBold, 줄 간격 40 (S-12와 같음) */
 .title {
   margin: 0;
-  font-size: 32px;
-  font-weight: var(--font-weight-semibold);
-  line-height: 40px;
+  font-size: var(--font-title-size);
+  font-weight: var(--font-title-weight);
+  line-height: var(--font-title-line);
   text-align: center;
+  text-wrap: balance;
   color: var(--color-text-primary);
+}
+
+.title[data-trial='true'] {
+  margin-bottom: auto;
 }
 
 /* 결과 박스 (S-12 요약 박스: 안쪽 16, 줄 사이 8, 테두리) — 아래 빈자리는 버튼 위까지 */
@@ -52,29 +56,8 @@
   margin: 0;
   font-size: var(--font-body-size);
   font-weight: var(--font-weight-semibold);
-  line-height: 26px;
+  line-height: var(--font-body-line);
   color: var(--color-status-good);
-}
-
-.list {
-  margin: 0;
-}
-
-.row {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--font-body-size);
-  line-height: 26px;
-}
-
-.row dt {
-  color: var(--color-text-secondary);
-}
-
-.row dd {
-  margin: 0;
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-primary);
 }
 
 /* 맨 마지막에 버튼이 떠오름 */
