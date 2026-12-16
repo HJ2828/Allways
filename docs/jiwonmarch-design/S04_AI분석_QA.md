@@ -15,6 +15,18 @@ SCR-S04-HEEL-BAR(상위 SCR-S04-ANALYSIS): 뒤꿈치 74%·80% 막대의 높이�
 - DEC-S04-02 (상위 SCR-S04-ANALYSIS): AI 말풍선에 남아 있는 `~~`의 최종 문구가 [확인 필요]입니다.
 - DEC-S04-03 (상위 API-S04-ANALYSIS): 12월 15·16일의 착지·시간대 지표와 날짜별 집계·AI 연동은 [확인 필요]입니다. 현재는 임의 값을 생성하지 않습니다.
 
+## 날짜별 보행 AI 분석
+
+| ID | 상위 ID | 반영 내용 |
+| --- | --- | --- |
+| API-S04-AI-STEPS | API-S04-ANALYSIS | 비교 응답의 `ai_analysis.a`는 이전 날짜, `b`는 이후 날짜에 연결한다. `local_date`가 비교 날짜와 일치할 때 각 발의 `event_method_left/right`에 맞춰 `model_steps_left/right` 또는 `rule_steps_left/right`를 사용한다. 화면에는 선택된 걸음 수, 계산 방식, `warnings`만 전달한다. 날짜별 GET도 같은 형식의 요약을 반환한다. |
+| SCR-S04-AI-STEPS | API-S04-AI-STEPS, SCR-S04-ANALYSIS | 걸음 카드에 날짜별 AI 분석 걸음을 한 줄씩 표시한다. 분석이 없는 날짜는 해당 줄을 숨긴다. 규칙으로 계산한 발 안내와 서버 경고 문장은 작은 글씨로 표시한다. 기존 비교 기준에 미달해도 날짜별 분석이 있으면 표시한다. |
+| QA-S04-AI-STEPS | SCR-S04-AI-STEPS | 서버 없이 `/change`에서 모델·규칙 예시를 확인할 수 있다. 12월 15일과 16일 비교에는 분석 줄이 없다. 서버 모드의 확인 주소는 `/change?before=YYYY-MM-DD&after=YYYY-MM-DD`다. |
+
+근거는 [보행 AI 모델 하루분석의 API 계약](../minjuyang726/07_보행AI모델_하루분석.md) 및 S-04 연동 요청이다.
+
+- DEC-S04-AI-STEPS (상위 API-S04-AI-STEPS) [확인 필요] 서버 배포와 날짜별 실데이터가 준비되면 시연자 계정에서 최종 표시를 확인한다.
+
 ## 최신 Figma 반영
 
 - SCR-REPORT-SCROLL-TOP (상위 SCR-S04-ANALYSIS, S-08): 후속 사용자 승인에 따라 떠 있는 버튼을 제거하고 Figma `1251:10487` 형태의 가로로 긴 ‘맨 위로’ 버튼을 각 본문의 마지막에 배치한다. 좌우 여백 20px·높이 56px·버건디 채움을 사용하며 본문과 함께 스크롤되어 내용을 가리지 않는다. 클릭 시 부드럽게 맨 위로 이동하고 움직임 줄이기에서는 즉시 이동한다. 기록 없음·불러오기 본문에는 배치하지 않는다.
