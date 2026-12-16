@@ -3,6 +3,7 @@
 올리는 것: 걸음 수(모델), 발별 방식(model/rule), 걷기 시간 비율, 경고 문장, 지표별 n·합·제곱합
   (stance_ms, swing_ms, stride_ms, cadence_spm, heel_strike × 왼발·오른발·전체).
 올리지 않는 것: 걸음 하나하나의 값, 센서 원시값, CSV 내용. 규칙 걸음 수(rule_steps)도 서버가 직접 채웁니다.
+  warnings에는 화면에 그대로 보이는 사용자용 한 문장만 넣고, 기술 문장(퍼센트·걸음 수·비교값)은 '로컬 메모'로 화면에만 출력합니다(--report로 파일 저장).
 
 사용 (모델 환경: C:\\Users\\aicam\\Desktop\\allways_ai_venv)
   python upload_daily_analysis.py --csv "P01_20261216_raw (5).csv" --date 2026-12-16 --pseudonym P01 \\
@@ -50,8 +51,8 @@ def run_id(pseudonym: str, day: str, sha: str, model_a: str, model_b: str) -> UU
     return uuid5(RUN_NAMESPACE, '|'.join((pseudonym, day, sha, model_a, model_b)))
 
 
-def build_payload(csv: Path, day: str, pseudonym: str, zero, one) -> dict:
-    """모델을 돌려 업로드 본문을 만듭니다 (원시값 없음)."""
+def build_payload(csv: Path, day: str, pseudonym: str, zero, one) -> tuple[dict, list]:
+    """모델을 돌려 (업로드 본문, 로컬 메모)를 만듭니다. 본문에는 원시값도 기술 문장도 없습니다."""
     import validate_step_counts as V
     cal = V.calibrate(csv, day, tuple(zero), tuple(one))
     models = V.Models()
@@ -66,7 +67,7 @@ def build_payload(csv: Path, day: str, pseudonym: str, zero, one) -> dict:
         walking_share=r['walking_share'], warnings=r['warnings'],
         analyzed_at=datetime.now(timezone.utc).isoformat(timespec='seconds'), metrics=r['metrics'])
     assert set(body) == ALLOWED_KEYS and len(body['metrics']) <= 15      # 보내는 모양이 약속과 같은지 마지막 확인
-    return body
+    return body, r['notes']
 
 
 # ---------------------------------------------------------------- 로그인·전송 (토큰은 변수에만 두고 출력하지 않음)
@@ -128,18 +129,30 @@ def main(argv=None):
     p.add_argument('--zero', nargs=2, required=True, metavar=('시작', '끝'), help='발 든 구간 (한국 시각 HH:MM:SS)')
     p.add_argument('--one', nargs=2, required=True, metavar=('시작', '끝'), help='두 발로 선 구간 (한국 시각 HH:MM:SS)')
     p.add_argument('--env-file', type=Path)
+    p.add_argument('--report', type=Path, help='로컬 메모(기술 문장)를 이 파일에도 저장. 서버로는 보내지 않음')
     p.add_argument('--dry-run', action='store_true', help='올리지 않고 보낼 JSON만 보여 줌')
     a = p.parse_args(argv)
     if not a.dry_run and not a.api_base:
         raise SystemExit('--api-base가 필요합니다 (또는 --dry-run).')
     if a.env_file:
         read_env_file(a.env_file)
-    body = build_payload(a.csv, a.date, a.pseudonym, a.zero, a.one)
+    body, notes = build_payload(a.csv, a.date, a.pseudonym, a.zero, a.one)
     if a.dry_run:
         print(json.dumps(body, ensure_ascii=False, indent=2))
         print('\n(--dry-run: 올리지 않았습니다. rule_steps_left/right는 올릴 때 서버가 채웁니다.)')
-        return
-    upload(a.api_base, a.pseudonym, body)
+    print_notes(notes, a.report)
+    if not a.dry_run:
+        upload(a.api_base, a.pseudonym, body)
+
+
+def print_notes(notes: list, report: Path | None) -> None:
+    """기술 문장은 여기(화면·파일)에만 남깁니다. 서버로 보내는 본문(warnings)에는 들어가지 않습니다."""
+    print('\n[로컬 메모 — 서버로 보내지 않음]')
+    for line in notes or ['(없음)']:
+        print(' -', line)
+    if report:
+        report.write_text('\n'.join(notes) + '\n', encoding='utf-8')
+        print(f'(저장: {report})')
 
 
 if __name__ == '__main__':
