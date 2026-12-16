@@ -10,14 +10,18 @@ import Button from './Button.jsx';
 import HeroGradient from './HeroGradient.jsx';
 import styles from './SessionGate.module.css';
 
-export default function SessionGate({ children, onVisitorStart }) {
+export default function SessionGate({
+  children,
+  onVisitorStart,
+  requiresAuth = false,
+}) {
   const participant = useSyncExternalStore(
     subscribeParticipant,
     getParticipantContext,
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  if (!liveApiEnabled || participant) return children;
+  if ((!requiresAuth && !liveApiEnabled) || participant) return children;
 
   async function submit(event) {
     event.preventDefault();
@@ -43,6 +47,9 @@ export default function SessionGate({ children, onVisitorStart }) {
     <div className={styles.frame}>
       <HeroGradient variant="morning-light">
         <AppBar title="시연자 로그인" />
+        {requiresAuth && (
+          <p className={styles.authSubtitle}>front bluetooth 확인</p>
+        )}
         <main className={styles.content}>
           <form className={styles.form} onSubmit={submit} aria-busy={busy}>
             <label>
@@ -68,14 +75,16 @@ export default function SessionGate({ children, onVisitorStart }) {
               {busy ? '로그인 중' : '로그인'}
             </Button>
           </form>
-          <Button
-            className={styles.visitorEntry}
-            variant="ghost"
-            disabled={busy}
-            onClick={onVisitorStart}
-          >
-            체험 시작
-          </Button>
+          {!requiresAuth && (
+            <Button
+              className={styles.visitorEntry}
+              variant="ghost"
+              disabled={busy}
+              onClick={onVisitorStart}
+            >
+              체험 시작
+            </Button>
+          )}
         </main>
       </HeroGradient>
     </div>

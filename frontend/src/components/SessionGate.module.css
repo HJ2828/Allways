@@ -9,6 +9,13 @@
   padding: var(--spacing-xl);
 }
 
+.authSubtitle {
+  margin: calc(var(--spacing-sm) * -1) var(--spacing-xl) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+}
+
 .form,
 .form label {
   display: grid;
