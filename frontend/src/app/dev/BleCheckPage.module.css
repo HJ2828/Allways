@@ -39,8 +39,8 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; font-size: var(--font-caption-siz
 .analysisGrid span { color: var(--color-text-secondary); }
 .analysisGrid strong { text-align: right; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-sm); }
-button { min-height: var(--button-height-md); border: 0; border-radius: var(--radius-sm); background: var(--color-bg-brand); color: var(--color-text-on-brand); font: inherit; font-weight: var(--font-weight-semibold); cursor: pointer; }
-button:disabled { background: var(--color-bg-disabled); color: var(--color-text-disabled); cursor: default; }
+.page button { min-height: var(--button-height-md); border: 0; border-radius: var(--radius-sm); background: var(--color-bg-brand); color: var(--color-text-on-brand); font: inherit; font-weight: var(--font-weight-semibold); cursor: pointer; }
+.page button:disabled { background: var(--color-bg-disabled); color: var(--color-text-disabled); cursor: default; }
 .secondary { border: 1px solid var(--color-border-strong); background: transparent; color: var(--color-text-primary); }
 .secondary:disabled { border-color: var(--color-border-default); }
 .footer { margin: var(--spacing-xl) 0 0; color: var(--color-text-tertiary); font-size: var(--font-caption-size); line-height: var(--font-caption-line); }

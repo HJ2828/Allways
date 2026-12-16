@@ -123,20 +123,25 @@ export function createConnection({
     });
     try {
       await Promise.race([openGatt(side, link), timeout]);
-      if (links[side] !== link || link.manual) return;
+      if (links[side] !== link || link.manual) return false;
+      if (link.device.gatt?.connected === false) throw new Error('disconnected');
       setFoot(side, { status: 'connected', error: null });
+      return true;
     } catch {
       token.cancelled = true;
+      const active = links[side] === link && !link.manual;
+      if (active) link.manual = true; // 실패 뒤 disconnect 이벤트가 재시도를 반복하지 않게 합니다.
       try {
         link.device.gatt?.disconnect();
       } catch {
         // 이미 끊겨 있으면 그대로 둡니다.
       }
-      if (links[side] === link && !link.manual)
+      if (active && links[side] === link && snapshot[side].status === 'reconnecting')
         setFoot(side, {
           status: 'disconnected',
           error: '연결이 끊겼어요. 다시 연결해 주세요.',
         });
+      return false;
     } finally {
       clearTimeout(timer);
     }
@@ -144,8 +149,64 @@ export function createConnection({
 
   function onDisconnected(side, link) {
     if (links[side] !== link || link.manual) return;
+    if (snapshot[side].status === 'reconnecting') return;
+    if (link.device.gatt?.connected) return; // 재연결 뒤 늦게 도착한 이전 끊김 이벤트
     // 자동 재연결은 끊길 때마다 딱 한 번. 실패하면 사용자가 버튼을 다시 눌러야 합니다.
     reconnectOnce(side, link);
+  }
+
+  // 재연결 화면 진입 시 기존 허가를 이용합니다. 최초 허가는 버튼의 requestDevice가 필요합니다.
+  async function reconnectFoot(side, { force = false } = {}) {
+    const support = getSupport();
+    if (!support.ok) {
+      setFoot(side, { error: support.message });
+      return false;
+    }
+    if (!DEVICE_NAME[side]) return false;
+    const current = snapshot[side].status;
+    if (!force && current === 'connected' && links[side]?.device.gatt?.connected !== false)
+      return true;
+    if (current === 'connecting' || current === 'reconnecting') return false;
+    setFoot(side, { status: 'reconnecting', error: null });
+
+    let link = links[side];
+    if (!link) {
+      try {
+        const granted = await getBluetooth().getDevices?.();
+        if (snapshot[side].status !== 'reconnecting') return false;
+        const candidates = granted?.filter((device) =>
+          DEVICE_NAMES[side].includes(device.name));
+        if (candidates?.length !== 1) {
+          setFoot(side, { status: 'disconnected', error: null });
+          return false;
+        }
+        const device = candidates[0];
+        link = {
+          device,
+          decoder: null,
+          token: { cancelled: false },
+          manual: false,
+          onDrop: null,
+        };
+        link.onDrop = () => onDisconnected(side, link);
+        links[side] = link;
+        device.addEventListener('gattserverdisconnected', link.onDrop);
+        setFoot(side, { deviceName: device.name });
+      } catch {
+        if (snapshot[side].status === 'reconnecting')
+          setFoot(side, { status: 'disconnected', error: null });
+        return false;
+      }
+    }
+    link.manual = false;
+    if (force && current === 'connected') {
+      try {
+        link.device.gatt?.disconnect();
+      } catch {
+        // 이미 끊긴 기기도 같은 참조로 다시 연결을 시도합니다.
+      }
+    }
+    return reconnectOnce(side, link);
   }
 
   // 사용자가 버튼을 눌렀을 때만 부릅니다 (requestDevice는 사용자 동작 안에서만 허용됨).
@@ -211,20 +272,24 @@ export function createConnection({
 
   function disconnectFoot(side) {
     const link = links[side];
-    if (!link) return;
-    link.manual = true;
-    link.token.cancelled = true;
-    try {
-      link.device.gatt?.disconnect();
-    } catch {
-      // 이미 끊겨 있으면 그대로 둡니다.
+    if (link) {
+      link.manual = true;
+      link.token.cancelled = true;
+      links[side] = null;
+      link.device.removeEventListener?.('gattserverdisconnected', link.onDrop);
+      try {
+        link.device.gatt?.disconnect();
+      } catch {
+        // 이미 끊겨 있으면 그대로 둡니다.
+      }
     }
-    setFoot(side, { status: 'disconnected', error: null });
+    if (snapshot[side]) setFoot(side, { ...emptyFoot(), status: 'disconnected' });
   }
 
   return {
     getSupport,
     connectFoot,
+    reconnectFoot,
     disconnectFoot,
     getSnapshot: () => snapshot,
     subscribe(listener) {

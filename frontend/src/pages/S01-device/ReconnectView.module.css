@@ -113,11 +113,17 @@
 }
 
 .tag {
-  flex: none;
+  appearance: none;
+  display: grid;
+  flex: 0 0 var(--device-reconnect-tag-width);
+  place-items: center;
+  width: var(--device-reconnect-tag-width);
+  height: var(--device-reconnect-tag-height);
   border: 0;
   font-family: var(--font-family);
   cursor: pointer;
-  padding: var(--spacing-xs) var(--device-reconnect-title-gap);
+  padding: 0;
+  white-space: nowrap;
   border-radius: var(--radius-pill);
   color: var(--color-status-good);
   background: var(--color-status-good-subtle);
@@ -131,6 +137,12 @@
 
 .tag:disabled {
   cursor: default;
+}
+
+.connectedTag {
+  cursor: default;
+  color: var(--color-status-good);
+  background: var(--color-status-good-subtle);
 }
 
 .searchingTag {
