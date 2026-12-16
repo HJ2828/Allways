@@ -4,6 +4,7 @@ import { getChangeDetail, getChangeOverview } from '../../api/index.js';
 import ScreenPlaceholder from '../../app/ScreenPlaceholder.jsx';
 import AppBar from '../../components/AppBar.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
+import ScreenLoading from '../../components/ScreenLoading.jsx';
 import { ROUTES } from '../../app/routes.js';
 import { getParticipantContext } from '../../api/session.js';
 import { useScreenState } from '../../hooks/useScreenState.js';
@@ -61,7 +62,14 @@ function ChangePage() {
     return () => controller.abort();
   }, [state, beforeDate, afterDate, compareDate]);
 
-  if (result.state !== state) return null;
+  if (result.state !== state) {
+    return (
+      <HeroGradient variant="morning-light">
+        <AppBar title={viewState === 'S-04c' ? '세부 분석' : '변화'} />
+        <ScreenLoading key={state} />
+      </HeroGradient>
+    );
+  }
   if (result.error)
     return (
       <HeroGradient variant="morning-light">

@@ -9,6 +9,7 @@ import Card from '../../components/Card.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
 import ScrollToTop from '../../components/ScrollToTop.jsx';
+import ScreenLoading from '../../components/ScreenLoading.jsx';
 import calendar from '../../assets/jiwonmarch-design/s04/calendar.svg';
 import heelBefore from '../../assets/jiwonmarch-design/s04/heel-before.svg';
 import heelAfter from '../../assets/jiwonmarch-design/s04/heel-after.svg';
@@ -278,9 +279,9 @@ export default function AnalysisPage() {
       <HeroGradient variant="furon-soft">
         <AppBar title="AI분석" />
         {!ready ? (
-          <main className={styles.content} aria-busy="true">
+          <ScreenLoading key={key}>
             오늘의 걸음을 정리하고 있어요.
-          </main>
+          </ScreenLoading>
         ) : result.error ? (
           <main className={styles.content} role="alert">
             <p>오늘 요약을 불러오지 못했어요. 잠시 후 다시 확인해 주세요.</p>
