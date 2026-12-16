@@ -104,12 +104,43 @@ def aggregate_metrics(rows: list[dict]) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- 서버로 보내는 경고(사용자용)와 로컬 메모(기술용)
+BROKEN_ADC = 20          # 이 값 미만이면 신호가 끊긴 것으로 봄 (판정 기준은 이전과 같음)
+BROKEN_RATIO = 0.20      # 기록 시간의 이 비율을 넘으면 경고
+CHECKED_CHANNELS = ('m1_adc',)   # 지금 판정하는 채널은 앞쪽 안쪽(M1)뿐. 뒤꿈치·앞쪽 바깥쪽은 발을 들면 0에 가까워져 같은 기준을 쓸 수 없음
+CHANNEL_PLACE = {'m1_adc': '앞쪽 안쪽', 'm5_adc': '앞쪽 바깥쪽', 'h_adc': '뒤꿈치'}
+FOOT_KO = {'L': '왼발', 'R': '오른발'}
+
+
+def user_warning(side: str, channel: str) -> str:
+    """화면에 그대로 보이는 한 문장 (-요체, 숫자·센서 기호·퍼센트 없음)."""
+    return f'{FOOT_KO[side]} {CHANNEL_PLACE[channel]} 센서 신호가 자주 끊겨서, 발 디딤 방식은 참고로만 봐 주세요.'
+
+
+def compose_messages(sides: dict, broken: dict, cal_warnings: list) -> tuple[list, list]:
+    """(서버로 보낼 warnings, 로컬 메모 notes).
+    warnings: 사용자에게 보여 줄 문장만. 모델→앱 규칙 전환은 화면이 직접 안내하므로 넣지 않습니다.
+    notes   : 퍼센트·걸음 수·비교값 같은 기술 문장. 실행 결과와 --report에만 남고 서버로 가지 않습니다."""
+    warnings, notes = [], []
+    for side in ('L', 'R'):
+        for channel, share in broken.get(side, {}).items():
+            if share > BROKEN_RATIO:
+                warnings.append(user_warning(side, channel))
+                notes.append(f'{FOOT_KO[side]} {channel}: ADC {BROKEN_ADC} 미만인 시간이 기록의 {share * 100:.0f}%입니다 (기준 {BROKEN_RATIO * 100:.0f}% 초과).')
+        info = sides[side]
+        if info['use'] == 'rule':
+            notes.append(f"{FOOT_KO[side]}: 모델 걸음 {info['model']}개가 앱 규칙 {info['app']}개의 80% 미만이라 앱 규칙으로 지표를 만들었습니다.")
+    notes += list(cal_warnings)
+    return warnings, notes
+
+
 def analyze_day(src: Path, day: str, cal: ours.Calibration, models: Models) -> dict:
     """하루 CSV 전체(한국 날짜 day)를 분석해 업로드할 요약을 돌려줍니다.
     model_steps_*  = 모델(닿음 검출)의 유효 걸음 수 (방식과 무관한 모델 자체의 값)
     event_method_* = 발마다 모델 유효 걸음이 앱 규칙(app_rule_replay) 유효 걸음의 80% 미만이면 'rule'(앱 규칙), 아니면 'model'
     metrics        = 위에서 고른 방식의 유효 걸음으로 만든 지표 (stance·swing·stride 는 ms, cadence 는 걸음/분, heel_strike 는 0/1)
     walking_share  = 기록된 시간 중 모델이 평지 걷기로 본 시간의 비율 (두 발 합산)
+    warnings = 서버로 보내는 사용자용 문장, notes = 로컬에만 남기는 기술 문장 (compose_messages).
     걸음 수·지표는 닿음이 그날 한국 날짜 안에 있는 유효 걸음만 셉니다."""
     a = kst_ms(day, '00:00:00')
     b = a + 86400000 - 1
@@ -122,7 +153,7 @@ def analyze_day(src: Path, day: str, cal: ours.Calibration, models: Models) -> d
           'R': int(df[df.side == 'right'].ts_ms.min()) if (df.side == 'right').any() else 0}
     segs, built = run_models(models, fr, cal)
     app = [x for x in replay(src) if a <= x['contactAt'] <= b]
-    sides, rows, warnings = {}, [], []
+    sides, rows = {}, []
     for side in ('L', 'R'):
         keys = [s.key for s in segs if s.side == side]
         parts = [built['model'][k][0] for k in keys if len(built['model'][k][0])]
@@ -136,7 +167,6 @@ def analyze_day(src: Path, day: str, cal: ours.Calibration, models: Models) -> d
         use = 'rule' if (na > 0 and nm < (1 - C.EVENT_DISAGREE_WARN) * na) else 'model'
         sides[side] = dict(model=nm, app=na, use=use)
         if use == 'rule':
-            warnings.append(f"{'왼발' if side == 'L' else '오른발'}: 모델 걸음 {nm}개가 앱 규칙 {na}개의 80% 미만이라 앱 규칙으로 지표를 만들었습니다.")
             for x in ap:
                 st = x['strideMs']
                 rows.append(dict(side=side, stance_ms=x['stanceMs'], swing_ms=x['swingMs'], stride_ms=st,
@@ -147,15 +177,15 @@ def analyze_day(src: Path, day: str, cal: ours.Calibration, models: Models) -> d
                                  cadence_spm=r.cadence_spm, heel_strike=1 if r.strike_type == 'heel' else 0))
     total = sum(len(s.t) for s in segs)
     walk = sum(int(np.sum(np.asarray(s.activity) == 'flat_walk')) for s in segs if s.activity is not None)
-    # M1 끊김 경고 (ADC 20 미만이 20% 넘는 발)
-    for sd, name in (('left', '왼발'), ('right', '오른발')):
-        m1 = pd.to_numeric(df[df.side == sd].m1_adc, errors='coerce')
-        if len(m1) and float((m1 < 20).mean()) > 0.20:
-            warnings.append(f'{name} 앞발 안쪽(M1) 신호가 0 근처인 시간이 {float((m1 < 20).mean()) * 100:.0f}%입니다. 착지 유형을 믿기 어렵습니다.')
-    warnings += [w[:190] for w in cal.warnings]
+    broken = {}
+    for side, sd in (('L', 'left'), ('R', 'right')):
+        part = df[df.side == sd]
+        broken[side] = {ch: float((pd.to_numeric(part[ch], errors='coerce') < BROKEN_ADC).mean())
+                        for ch in CHECKED_CHANNELS if len(part)}
+    warnings, notes = compose_messages(sides, broken, cal.warnings)
     return dict(model_steps_left=sides['L']['model'], model_steps_right=sides['R']['model'],
                 event_method_left=sides['L']['use'], event_method_right=sides['R']['use'],
-                walking_share=round(walk / total, 4) if total else None, warnings=warnings[:20],
+                walking_share=round(walk / total, 4) if total else None, warnings=warnings, notes=notes,
                 metrics=aggregate_metrics(rows), app_steps={s: sides[s]['app'] for s in sides},
                 model_names=models.names)
 
