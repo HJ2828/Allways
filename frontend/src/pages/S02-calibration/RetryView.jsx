@@ -1,4 +1,4 @@
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
 import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
@@ -8,19 +8,22 @@ import pageStyles from './CalibrationPage.module.css';
 import styles from './RetryView.module.css';
 
 // 동작 다시 확인 (state=retry, Figma "S-02-CS01 · 동작 다시 확인")
-// 센서 반응이 부족했던 동작만 다시 합니다. Figma 시연 기준으로 까치발(STEP04)로 돌아갑니다.
-// 실제 판정이 없어 이 화면은 주소(?state=retry)로만 들어옵니다.
-function RetryView() {
+// 측정을 마치지 못한 동작만 다시 진행합니다.
+const MESSAGES = {
+  connection: '양쪽 인솔을 모두 연결해 주세요.',
+  samples: '양쪽 인솔의 값을 충분히 받지 못했어요.',
+  motion: '타이머가 끝날 때까지 자세를 유지해 주세요.',
+  load: '두 발로 편하게 서서 양발에 체중을 실어 주세요.',
+};
+
+function RetryView({ reason, onRetry }) {
   const navigate = useNavigate();
-  const [, setSearchParams] = useSearchParams();
 
   return (
     <main className={pageStyles.content}>
       <div className={pageStyles.heading}>
         <h2 className={pageStyles.title}>한 번 더 확인해 볼까요?</h2>
-        <p className={pageStyles.lead}>
-          센서가 발의 움직임을 충분히 읽지 못했어요.
-        </p>
+        <p className={pageStyles.lead}>{MESSAGES[reason]}</p>
       </div>
 
       <div className={`${pageStyles.character} ${styles.character}`}>
@@ -35,9 +38,7 @@ function RetryView() {
       </Card>
 
       <BottomActions>
-        <Button onClick={() => setSearchParams({ state: 'tiptoe' })}>
-          까치발 다시 확인
-        </Button>
+        <Button onClick={onRetry}>다시 하기</Button>
         <Button
           variant="ghost"
           size="medium"
