@@ -4,7 +4,7 @@ import styles from './CountdownRing.module.css';
 // 남은 시간 원형 타이머 (Figma 프로토타입 S-12-2 "남은 시간" 100×100 + 부드러운 빛 124×116)
 // seconds: 전체 시간(초) / remaining: 지금 보여 줄 숫자
 // running: true가 되면 원이 seconds 동안 부드럽게 줄어듭니다.
-function CountdownRing({ seconds, remaining, running }) {
+function CountdownRing({ seconds, remaining, running, complete = false }) {
   // url(#…)에 쓸 수 있게 글자·숫자만 남김
   const gradientId = `ring${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
@@ -38,6 +38,7 @@ function CountdownRing({ seconds, remaining, running }) {
           style={{
             animationDuration: `${seconds}s`,
             stroke: `url(#${gradientId})`,
+            strokeDashoffset: complete ? 100 : undefined,
           }}
           cx="50"
           cy="50"
