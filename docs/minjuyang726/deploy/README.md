@@ -13,8 +13,8 @@
 | 도구 | 상태(2026-12-14 이 PC) | 설치 |
 | --- | --- | --- |
 | Docker | 설치됨 (29.6.2) | — |
-| AWS CLI | **없음** | `winget install Amazon.AWSCLI` 후 새 터미널에서 `aws --version` |
-| Lightsail 컨테이너 푸시 플러그인 (`lightsailctl`) | **없음** | AWS 문서 "Install the Lightsail Control plugin"을 따라 설치 |
+| AWS CLI | 설치됨 (2.43.7, `C:\Program Files\Amazon\AWSCLIV2\`) | 새 터미널에서 `aws --version` |
+| Lightsail 컨테이너 푸시 플러그인 (`lightsailctl`) | 설치됨 (v1.0.8, `C:\Temp\lightsailctl\`, 사용자 PATH 등록) | 새 터미널에서 `lightsailctl --version`. 안 나오면 터미널을 새로 열거나 VS Code를 다시 켬 |
 | AWS 계정 + 접속 키 | 사용자 준비 | `aws configure`로 한 번 입력 (키는 내 PC에만 저장, 채팅·커밋에 쓰지 않음) |
 
 ## 2. 서버: Lightsail 컨테이너 서비스

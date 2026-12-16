@@ -11,7 +11,7 @@
 ## 0. 먼저 (도구와 리전)
 - **리전**: Lightsail 컨테이너 서비스 `allways-api`는 **시드니(`ap-southeast-2`)** 에 있습니다. Lightsail 명령에는 `--region ap-southeast-2`를 씁니다. Supabase는 서울이고 별개입니다(`ap-northeast-2`는 Lightsail 명령에 쓰지 않음).
 - **AWS CLI**: 2026-12-14에 설치돼 있습니다(`C:\Program Files\Amazon\AWSCLIV2\aws.exe`, 2.43.7 확인). 새 터미널에서 `aws --version`이 안 나오면 터미널을 다시 열거나 전체 경로로 부릅니다(2026-12-16 Claude 터미널은 세션 시작 전 PATH라 `where aws`가 실패했고, 전체 경로는 정상이었음). 설치는 다시 하지 않습니다.
-- **`lightsailctl` 플러그인**: **없음**(2026-12-16 확인, 설치하지 않음). `push-container-image`에 필요합니다. 설치 방법(AWS 문서 "Install the Lightsail Control plugin") — Windows는 AWS 문서의 안내에 따라 `lightsailctl.exe`를 내려받아 PATH가 잡힌 폴더에 두고, 새 터미널에서 `lightsailctl --version`으로 확인합니다 **[확인 필요: 내려받는 주소와 폴더는 설치 때 AWS 문서에서 다시 확인]**.
+- **`lightsailctl` 플러그인**: **설치돼 있습니다**(v1.0.8, `C:\Temp\lightsailctl\lightsailctl.exe`, 사용자 PATH 등록). `push-container-image`에 필요합니다. 터미널이 설치 전 PATH를 쓰고 있으면 못 찾으므로 **새 터미널 창을 열거나 VS Code를 다시 켠 뒤** `lightsailctl --version`으로 확인합니다(2026-12-16 Claude 터미널은 옛 PATH라 `where`로 못 찾았지만, 전체 경로로 실행하면 v1.0.8이 나옵니다). 다시 설치하지 않습니다.
 - **접속 키**: `aws configure`는 내가 직접 합니다(키는 채팅·커밋에 쓰지 않음). Claude는 실행하지 않습니다.
 
 ## 1. 병합된 main에서 이미지 만들기 (저장소 맨 위 폴더)
