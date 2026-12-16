@@ -56,55 +56,63 @@ function GameChoices({ screenState }) {
 
   return (
     <HeroGradient variant="morning-light">
-      <AppBar title="게임" />
-      <main className={styles.content}>
-        <div className={styles.choices} role="group" aria-label="게임 선택">
-          {games.map((game) => {
-            const visual = presentation[game.id];
-            return (
-              <Card as="div" className={styles.card} key={game.id}>
-                <Button
-                  variant="ghost"
-                  className={styles.choice}
-                  aria-pressed={selectedId === game.id}
-                  onClick={() => setSelectedId(game.id)}
-                >
-                  <span className={styles.thumbnail} aria-hidden="true">
-                    <img src={visual.image} alt="" />
-                    {game.id === 'fishing' && (
-                      <>
-                        <img className={styles.boat} src={boat} alt="" />
-                        <img className={styles.boatTop} src={boatTop} alt="" />
-                      </>
-                    )}
-                    <span className={`${styles.character} ${styles[game.id]}`}>
-                      <Ieumi motion={visual.motion} size={60} />
+      <div className={styles.screen}>
+        <AppBar title="게임" />
+        <main className={styles.content}>
+          <div className={styles.choices} role="group" aria-label="게임 선택">
+            {games.map((game) => {
+              const visual = presentation[game.id];
+              return (
+                <Card as="div" className={styles.card} key={game.id}>
+                  <Button
+                    variant="ghost"
+                    className={styles.choice}
+                    aria-pressed={selectedId === game.id}
+                    onClick={() => setSelectedId(game.id)}
+                  >
+                    <span className={styles.thumbnail} aria-hidden="true">
+                      <img src={visual.image} alt="" />
+                      {game.id === 'fishing' && (
+                        <>
+                          <img className={styles.boat} src={boat} alt="" />
+                          <img
+                            className={styles.boatTop}
+                            src={boatTop}
+                            alt=""
+                          />
+                        </>
+                      )}
+                      <span
+                        className={`${styles.character} ${styles[game.id]}`}
+                      >
+                        <Ieumi motion={visual.motion} size={60} />
+                      </span>
                     </span>
-                  </span>
-                  <span className={styles.copy}>
-                    <span className={styles.title}>{game.title}</span>
-                    <span className={styles.description}>
-                      {game.description}
+                    <span className={styles.copy}>
+                      <span className={styles.title}>{game.title}</span>
+                      <span className={styles.description}>
+                        {game.description}
+                      </span>
+                      <span className={styles.record}>{game.record}</span>
                     </span>
-                    <span className={styles.record}>{game.record}</span>
-                  </span>
-                </Button>
-              </Card>
-            );
-          })}
-        </div>
-      </main>
-      <BottomActions>
-        <Button
-          disabled={!selected}
-          onClick={() =>
-            selected &&
-            navigate(`${ROUTES.GAME}?state=greeting&game=${selected.id}`)
-          }
-        >
-          {selected ? `${selected.title} 시작하기` : '시작하기'}
-        </Button>
-      </BottomActions>
+                  </Button>
+                </Card>
+              );
+            })}
+          </div>
+        </main>
+        <BottomActions>
+          <Button
+            disabled={!selected}
+            onClick={() =>
+              selected &&
+              navigate(`${ROUTES.GAME}?state=greeting&game=${selected.id}`)
+            }
+          >
+            {selected ? `${selected.title} 시작하기` : '시작하기'}
+          </Button>
+        </BottomActions>
+      </div>
     </HeroGradient>
   );
 }

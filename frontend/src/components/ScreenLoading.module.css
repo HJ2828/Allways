@@ -20,24 +20,3 @@
 .status p {
   margin: 0;
 }
-
-.spinner {
-  width: var(--spacing-2xl);
-  aspect-ratio: 1;
-  border: var(--spacing-2xs) solid var(--color-border-strong);
-  border-top-color: var(--color-bg-brand);
-  border-radius: var(--radius-pill);
-  animation: spin 800ms linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(1turn);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
-  }
-}

@@ -94,86 +94,111 @@ export default function ReconnectView({
     <main
       className={`${styles.screen} ${leaving ? styles.leaving : ''}`}
       data-phase={done ? 'done' : phase}
+      data-onboarding={continueToMyWalk || undefined}
     >
-      <div className={styles.character}>
-        <IeumiSwitch
-          motion={motion}
-          size={230}
-          onStand={finishConnection}
-        />
-      </div>
-      {phase === 'intro' ? (
-        <div className={styles.intro} role="status">
-          <h1 className={styles.title}>연결을 시작할게요</h1>
-          <span className={styles.spinner} aria-hidden="true" />
+      <div className={styles.content}>
+        <div className={styles.character}>
+          <IeumiSwitch
+            className={styles.characterMotion}
+            motion={motion}
+            size={230}
+            onStand={finishConnection}
+          />
         </div>
-      ) : (
-        <>
-          <div className={styles.heading}>
-            <h1 className={styles.title}>인솔을 연결해 주세요</h1>
-            <p className={styles.body}>
-              인솔 전원을 켜고, 휴대폰 블루투스를
-              <br />켠 다음 아래 버튼을 눌러 주세요.
-            </p>
+        {phase === 'intro' ? (
+          <div className={styles.intro} role="status">
+            <h1 className={styles.title}>연결을 시작할게요</h1>
+            <span className={styles.spinner} aria-hidden="true" />
           </div>
-          <Card className={styles.card}>
-            <ul className={styles.list} aria-live="polite" aria-label="인솔 연결 상태">
-              {INSOLES.map((insole) => {
-                const foot = feet[insole.side];
-                const connected = foot.status === 'connected' && !refreshing[insole.side];
-                const connecting = refreshing[insole.side] ||
-                  ['connecting', 'reconnecting'].includes(foot.status);
-                return (
-                  <li
-                    key={insole.side}
-                    className={styles.row}
-                    data-shown="true"
-                  >
-                    <img src={connected ? connectedIcon : searchingIcon} alt="" width="40" height="40" />
-                    <div className={styles.name}>
-                      <strong>{insole.side === 'left' ? '왼발 인솔' : '오른발 인솔'}</strong>
-                      <span>{foot.deviceName ?? insole.deviceName}</span>
-                    </div>
-                    {connected ? (
-                      <span className={`${styles.tag} ${styles.connectedTag}`}>
-                        연결됨
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className={`${styles.tag} ${styles.searchingTag}`}
-                        disabled={choosing}
-                        onClick={() => select(insole.side)}
-                        aria-label={`${insole.side === 'left' ? '왼발' : '오른발'} 인솔 연결`}
-                      >
-                        {connecting || autoReconnect && foot.status === 'idle' && phase === 'searching'
-                          ? '연결 중…' : '연결하기'}
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-          <BottomActions>
-            <Button
-              disabled={continueToMyWalk && (!done || leaving)}
-              onClick={() => setLeaving(true)}
-            >
-              {continueToMyWalk ? '내 걸음 만들기' : '기기로 돌아가기'}
-            </Button>
-            {continueToMyWalk && (
-              <Button
-                variant="ghost"
-                size="medium"
-                disabled={leaving}
-                onClick={() => navigate(ROUTES.WALK, { replace: true })}
+        ) : (
+          <>
+            <div className={styles.heading}>
+              <h1 className={styles.title}>인솔을 연결해 주세요</h1>
+              <p className={styles.body}>
+                인솔 전원을 켜고, 휴대폰 블루투스를
+                <br />켠 다음 아래 버튼을 눌러 주세요.
+              </p>
+            </div>
+            <Card className={styles.card}>
+              <ul
+                className={styles.list}
+                aria-live="polite"
+                aria-label="인솔 연결 상태"
               >
-                홈으로
-              </Button>
-            )}
-          </BottomActions>
-        </>
+                {INSOLES.map((insole) => {
+                  const foot = feet[insole.side];
+                  const connected =
+                    foot.status === 'connected' && !refreshing[insole.side];
+                  const connecting =
+                    refreshing[insole.side] ||
+                    ['connecting', 'reconnecting'].includes(foot.status);
+                  return (
+                    <li
+                      key={insole.side}
+                      className={styles.row}
+                      data-shown="true"
+                    >
+                      <img
+                        src={connected ? connectedIcon : searchingIcon}
+                        alt=""
+                        width="40"
+                        height="40"
+                      />
+                      <div className={styles.name}>
+                        <strong>
+                          {insole.side === 'left' ? '왼발 인솔' : '오른발 인솔'}
+                        </strong>
+                        <span>{foot.deviceName ?? insole.deviceName}</span>
+                      </div>
+                      {connected ? (
+                        <span
+                          className={`${styles.tag} ${styles.connectedTag}`}
+                        >
+                          연결됨
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`${styles.tag} ${styles.searchingTag}`}
+                          disabled={choosing}
+                          onClick={() => select(insole.side)}
+                          aria-label={`${insole.side === 'left' ? '왼발' : '오른발'} 인솔 연결`}
+                        >
+                          {connecting ||
+                          (autoReconnect &&
+                            foot.status === 'idle' &&
+                            phase === 'searching')
+                            ? '연결 중…'
+                            : '연결하기'}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          </>
+        )}
+      </div>
+      {phase !== 'intro' && (
+        <BottomActions>
+          <Button
+            disabled={continueToMyWalk && (!done || leaving)}
+            onClick={() => setLeaving(true)}
+          >
+            {continueToMyWalk ? '내 걸음 만들기' : '기기로 돌아가기'}
+          </Button>
+          {continueToMyWalk && (
+            <Button
+              variant="ghost"
+              size="medium"
+              disabled={leaving}
+              onClick={() => navigate(ROUTES.WALK, { replace: true })}
+            >
+              홈으로
+            </Button>
+          )}
+        </BottomActions>
       )}
     </main>
   );

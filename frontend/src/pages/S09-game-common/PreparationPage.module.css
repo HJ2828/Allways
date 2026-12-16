@@ -1,7 +1,7 @@
 .viewport {
   position: fixed;
   top: 0;
-  bottom: var(--bottom-nav-height);
+  height: calc(100dvh - var(--bottom-nav-height));
   left: 50%;
   margin-left: calc(min(100vw, var(--screen-max-width)) / -2);
   width: 100%;
@@ -32,13 +32,17 @@
 
 .greeting {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(var(--touch-target), 1fr) auto;
+  overflow-y: auto;
 }
 
 .measurement {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto
+    minmax(calc(var(--prep-rhythm-feedback-height) + var(--touch-target)), 1fr)
+    auto;
   row-gap: var(--spacing-sm);
+  overflow-y: auto;
 }
 
 .greeting h1,
@@ -60,13 +64,6 @@
   align-self: center;
   height: 100%;
   padding-top: var(--spacing-sm);
-}
-
-.greetCharacter > video,
-.greetCharacter > img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
 }
 
 .checklist {
@@ -140,6 +137,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: var(--spacing-sm);
 }
 
 .mascot {
@@ -148,14 +146,13 @@
   justify-content: center;
   align-items: flex-start;
   height: var(--prep-mascot-height);
-  min-height: 0;
+  min-height: var(--touch-target);
   flex-shrink: 1;
   width: 100%;
   margin-top: 0;
 }
 
-.mascot > video,
-.mascot > img:not(.spot) {
+.character {
   position: relative;
   max-height: 100%;
   max-width: 100%;
@@ -163,8 +160,9 @@
 }
 .spot {
   position: absolute;
-  top: var(--prep-spot-top);
+  top: min(var(--prep-spot-top), 20%);
   left: 50%;
+  max-height: 80%;
   transform: translateX(-50%);
 }
 
@@ -178,7 +176,6 @@
 }
 
 .arrows {
-  margin-top: 0;
   animation: liftHint var(--prep-lift-duration) ease-in-out infinite;
 }
 @keyframes liftHint {
@@ -199,7 +196,7 @@
   position: relative;
   width: var(--prep-timer-size);
   height: var(--prep-timer-size);
-  margin-top: var(--spacing-xl);
+  margin-top: var(--spacing-sm);
 }
 .countdown svg {
   display: block;

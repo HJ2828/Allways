@@ -63,7 +63,7 @@ export default function PreparationPage({ screenState }) {
             <main className={styles.greeting}>
               <h1>안녕하세요! 오늘도 함께해요</h1>
               <div className={styles.greetCharacter}>
-                <Ieumi motion="greet" size={294} />
+                <Ieumi className={styles.character} motion="greet" size={294} />
               </div>
               <Card className={styles.checklist}>
                 {[
@@ -136,7 +136,11 @@ function Measurement({ step, onSuccess }) {
       <div className={styles.measurementVisual}>
         <div className={styles.mascot}>
           {step === 2 && <img className={styles.spot} src={spot} alt="" />}
-          <Ieumi motion={data.motion} size={step === 3 ? 280 : 294} />
+          <Ieumi
+            className={styles.character}
+            motion={data.motion}
+            size={step === 3 ? 280 : 294}
+          />
         </div>
         <div className={styles.feedback}>
           {step === 1 ? (

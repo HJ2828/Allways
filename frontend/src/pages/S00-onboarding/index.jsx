@@ -73,6 +73,7 @@ export default function OnboardingPage() {
   const navigate = useNavigate();
   const state = useScreenState();
   const titleRef = useRef(null);
+  const contentRef = useRef(null);
   const active = Math.max(
     0,
     STEPS.findIndex((step) => step.state === state),
@@ -82,6 +83,7 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    contentRef.current?.scrollTo(0, 0);
     titleRef.current?.focus({ preventScroll: true });
   }, [active]);
 
@@ -135,7 +137,7 @@ export default function OnboardingPage() {
             )}
           </header>
 
-          <main className={styles.main} aria-labelledby="onboarding-title">
+          <main ref={contentRef} className={styles.main} aria-labelledby="onboarding-title">
             <div className={styles.message}>
               <h1 id="onboarding-title" ref={titleRef} tabIndex={-1}>
                 {title[0]}

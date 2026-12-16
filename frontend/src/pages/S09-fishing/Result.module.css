@@ -1,31 +1,38 @@
-/* FS-11 결과. 크기는 Figma 360×780 프레임 값(px)입니다. */
+.screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: calc(100dvh - var(--bottom-actions-offset, 0px));
+}
 
 .content {
   position: relative;
   padding: 0 var(--spacing-lg) var(--spacing-lg);
+  overflow-y: auto;
 }
 
-/* 이음이 274 + 뒤 원형 빛 260 */
 .hero {
+  --result-character-size: min(274px, 30dvh);
   position: relative;
   display: flex;
   justify-content: center;
-  height: 274px;
+  height: var(--result-character-size);
   margin-top: var(--spacing-md);
 }
 
 .glow {
   position: absolute;
-  top: 7px;
+  top: 50%;
   left: 50%;
-  width: 260px;
-  height: 260px;
-  translate: -50% 0;
+  width: min(260px, 100%, var(--result-character-size));
+  height: auto;
+  translate: -50% -50%;
   animation: glow 3s ease-in-out infinite;
 }
 
 .ieumi {
   position: relative;
+  max-width: min(100%, var(--result-character-size));
+  max-height: 100%;
 }
 
 .title {

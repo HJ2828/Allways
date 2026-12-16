@@ -1,8 +1,22 @@
 .screen {
   display: flex;
   flex-direction: column;
-  padding: var(--device-reconnect-top) var(--spacing-xl) 0;
   background: var(--color-bg-canvas);
+}
+
+.content {
+  padding: var(--device-reconnect-top) var(--spacing-xl) 0;
+}
+
+.screen[data-onboarding='true'] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100dvh;
+}
+
+.screen[data-onboarding='true'] .content {
+  overflow-y: auto;
+  padding-block-end: var(--spacing-sm);
 }
 
 .character {
@@ -150,13 +164,38 @@
   background: var(--color-bg-warning-subtle);
 }
 
-.screen > *:not(.character) {
+.content > :not(.character),
+.screen > :not(.content) {
   transition: opacity 350ms ease;
 }
 
-.leaving > *:not(.character) {
+.leaving .content > :not(.character),
+.leaving > :not(.content) {
   opacity: 0;
   pointer-events: none;
+}
+
+@media (height < 780px) {
+  .screen[data-onboarding='true'] .content {
+    --character-size: min(230px, 28dvh);
+    padding-block-start: var(--spacing-lg);
+  }
+
+  .screen[data-onboarding='true'] .characterMotion,
+  .screen[data-onboarding='true'] .characterMotion :is(video, img, canvas) {
+    max-width: var(--character-size);
+    max-height: var(--character-size);
+  }
+
+  .screen[data-onboarding='true'] .card {
+    height: auto;
+    margin-block-start: var(--spacing-lg);
+    padding-block: var(--spacing-md);
+  }
+
+  .screen[data-onboarding='true'] .list {
+    gap: var(--spacing-md);
+  }
 }
 
 .error {
@@ -182,7 +221,8 @@
 @media (prefers-reduced-motion: reduce) {
   .row,
   .tag,
-  .screen > *:not(.character) {
+  .content > :not(.character),
+  .screen > :not(.content) {
     transition: none;
   }
 }

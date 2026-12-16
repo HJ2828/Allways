@@ -44,7 +44,6 @@ export default function ScreenLoading({ children = '불러오는 중이에요.' 
                 alt=""
               />
             )}
-            <span className={styles.spinner} aria-hidden="true" />
             <p>{children}</p>
           </>
         )}
