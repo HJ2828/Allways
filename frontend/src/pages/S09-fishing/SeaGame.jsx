@@ -83,13 +83,16 @@ function SeaGame({
   });
   const finish = (done) => onDoneRef.current?.(done);
 
+  // 기다리기는 누르고 있는지만 봅니다. 입질은 시간이 지나면 옵니다.
+  const holdDuration =
+    phase === 'reel'
+      ? game.reelHoldMs
+      : phase === 'cast' || phase === 'bite'
+        ? game.holdMs
+        : Infinity;
   const { holding, elapsed, remaining, progress, press } = useFootPartHold({
     part: config.part,
-    // 기다리기는 누르고 있는지만 봄 (입질은 시간이 지나면 옴)
-    duration:
-      phase === 'cast' || phase === 'bite' || phase === 'reel'
-        ? game.holdMs
-        : Infinity,
+    duration: holdDuration,
     resetKey: phase,
     idleLimit: phase === 'reel' ? REEL_IDLE_LIMIT_MS : Infinity,
     onExpire: onFishLost,
@@ -227,7 +230,7 @@ function SeaGame({
             className={styles.track}
             role="progressbar"
             aria-valuemin={0}
-            aria-valuemax={game.holdMs}
+            aria-valuemax={holdDuration}
             aria-valuenow={Math.round(elapsed)}
           >
             <div

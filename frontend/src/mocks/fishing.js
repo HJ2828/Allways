@@ -95,6 +95,8 @@ export const fishingMock = {
   bucketLabel: '999+',
   // 낚싯대를 던진 뒤 입질이 올 때까지 기다리는 시간(ms) [임의 결정]
   biteDelayMs: 3000,
-  // 앞꿈치·뒤꿈치를 누르고 있어야 하는 시간(ms) (Figma "2초")
+  // 던지기와 입질에 필요한 누름 시간(ms) (Figma "2초")
   holdMs: 2000,
+  // 끌어올리기에 필요한 누름 시간(ms) (사용자 QA)
+  reelHoldMs: 4000,
 };

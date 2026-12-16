@@ -9,7 +9,7 @@ import { fishingMock } from '../mocks/fishing.js';
 //   foundFishIds: ['FISH-01', ...],                     시작할 때 이미 찾은 물고기
 //   catchOrder: ['FISH-01', ...],                       던질 때마다 잡히는 순서
 //   bucketLabel: '999+',                                양동이 숫자
-//   biteDelayMs: 3000, holdMs: 2000,                    입질까지 시간, 눌러야 하는 시간
+//   biteDelayMs: 3000, holdMs: 2000, reelHoldMs: 4000,   입질 대기, 던지기·입질 누름, 끌어올리기 누름 시간
 // }
 export async function getFishingGame() {
   const game = structuredClone(fishingMock);
