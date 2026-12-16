@@ -4,7 +4,10 @@ import {
   calibrationSteps,
   calibrationSensitivities,
 } from '../mocks/calibration.js';
+import { testMode } from '../ble/testMode.js';
 import { respond } from './respond.js';
+import { participantRequest } from './session.js';
+import { ApiError } from './transport.js';
 
 const SENSITIVITY_KEY = 'allways.demo.calibration-sensitivity';
 const SENSITIVITY_VALUES = { low: 25, normal: 50, high: 75 };
@@ -87,4 +90,39 @@ export function getCalibrationResult() {
  */
 export function getCalibrationSteps() {
   return respond(calibrationSteps);
+}
+
+/**
+ * @param {import('./types.js').StandingCalibrationDraft} draft
+ * @param {{signal?: AbortSignal}} options
+ * @returns {Promise<'saved' | 'test-mode'>}
+ */
+export async function saveStandingCalibration(draft, { signal } = {}) {
+  if (testMode.isOn()) return 'test-mode';
+  const { clientCalibrationId, calibratedAt, channels } = draft;
+  const saved = await participantRequest('calibrations', {
+    method: 'POST',
+    signal,
+    body: {
+      client_calibration_id: clientCalibrationId,
+      posture: 'standing',
+      calibrated_at: calibratedAt,
+      channels: channels.map((channel) => ({
+        side: channel.side === 'left' ? 'L' : 'R',
+        channel: channel.channel,
+        r_ohm: channel.rOhm,
+        // PostgreSQL REAL 정밀도와 맞춰 동일 UUID 재전송 시 서버 비교가 일치하도록 합니다.
+        g_zero_us: Math.fround(channel.gZeroUs),
+        g_stand_us: Math.fround(channel.gStandUs),
+      })),
+      checks: [],
+    },
+  });
+  if (
+    saved?.id !== clientCalibrationId ||
+    typeof saved.duplicate !== 'boolean'
+  ) {
+    throw new ApiError('invalid_response', '저장 결과를 확인하지 못했어요.');
+  }
+  return 'saved';
 }

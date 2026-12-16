@@ -218,6 +218,22 @@
  */
 
 /**
+ * @typedef {Object} StandingCalibrationChannel
+ * @property {'left' | 'right'} side
+ * @property {'H' | 'M1' | 'M5'} channel
+ * @property {number} rOhm 분압 저항(Ω)
+ * @property {number} gZeroUs 발 들기 전도도 중앙값(µS)
+ * @property {number} gStandUs 두 발 서기 전도도 중앙값(µS)
+ */
+
+/**
+ * @typedef {Object} StandingCalibrationDraft
+ * @property {string} clientCalibrationId 동일 측정 재저장에 재사용할 UUID
+ * @property {string} calibratedAt 두 발 서기 측정 완료 시각(ISO 8601)
+ * @property {StandingCalibrationChannel[]} channels
+ */
+
+/**
  * S-04 변화: 지표 한 줄의 비교 상태
  * @typedef {'collecting' | 'similar' | 'changed'} ChangeMetricStatus
  * collecting: 모으는 중 / similar: 비슷해요 / changed: 달라졌어요

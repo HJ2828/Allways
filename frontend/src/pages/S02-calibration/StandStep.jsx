@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
 import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
 import InsoleMap from '../../components/InsoleMap.jsx';
 import StepBar from './StepBar.jsx';
-import { CHECK_STEPS, STEP_INSOLE, STEP_MOTION, nextStateOf } from './steps.js';
+import { CHECK_STEPS, STEP_INSOLE, STEP_MOTION } from './steps.js';
 import { useReveal } from './useReveal.js';
 import styles from './StandStep.module.css';
 
@@ -54,8 +53,7 @@ const BADGE = {
   passed: { text: '통과', className: styles.badgePassed },
 };
 
-function StandStep({ step }) {
-  const [, setSearchParams] = useSearchParams();
+function StandStep({ step, onNext, onCancel, saving, saveFailed }) {
   const order = CHECK_STEPS.indexOf(step.id);
   const check = CHECKS[step.id];
   const { revealClass, count } = useReveal([
@@ -139,19 +137,26 @@ function StandStep({ step }) {
 
       <p className={`${styles.hint} ${revealClass(4)}`}>{check.hint}</p>
 
+      {saveFailed && (
+        <p className={styles.hint} role="alert">
+          보정값을 저장하지 못했어요. 다시 시도해 주세요.
+        </p>
+      )}
       <Button
         className={`${styles.next} ${revealClass(4)}`}
-        disabled={!passed}
-        onClick={() => setSearchParams({ state: nextStateOf(step.id) })}
+        disabled={!passed || saving}
+        aria-busy={saving}
+        onClick={onNext}
       >
-        {step.nextLabel}
+        {saving ? '보정값 저장 중' : saveFailed ? '다시 시도' : step.nextLabel}
       </Button>
 
       <BottomActions>
         <Button
           variant="ghost"
           size="medium"
-          onClick={() => setSearchParams({})}
+          disabled={saving}
+          onClick={onCancel}
         >
           그만하기
         </Button>

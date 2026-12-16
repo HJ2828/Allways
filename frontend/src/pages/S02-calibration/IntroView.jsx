@@ -1,11 +1,10 @@
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
 import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
 import LoadError from './LoadError.jsx';
-import { STEP_ORDER } from './steps.js';
 import { useReveal } from './useReveal.js';
 import styles from './IntroView.module.css';
 
@@ -31,9 +30,8 @@ const REVEAL_TIMES = [
   ),
 ];
 
-function IntroView({ status, data, onRetry }) {
+function IntroView({ status, data, onRetry, onStart }) {
   const navigate = useNavigate();
-  const [, setSearchParams] = useSearchParams();
   const { revealClass } = useReveal(REVEAL_TIMES);
 
   return (
@@ -77,7 +75,7 @@ function IntroView({ status, data, onRetry }) {
       )}
 
       <BottomActions>
-        <Button onClick={() => setSearchParams({ state: STEP_ORDER[0] })}>
+        <Button disabled={status !== 'ready'} onClick={onStart}>
           보정 시작
         </Button>
         <Button

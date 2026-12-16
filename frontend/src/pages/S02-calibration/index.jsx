@@ -12,6 +12,8 @@ import Button from '../../components/Button.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
 import InsoleMap from '../../components/InsoleMap.jsx';
+import { liveApiEnabled } from '../../api/transport.js';
+import LiveCalibration from './LiveCalibration.jsx';
 import LoadError from './LoadError.jsx';
 import styles from './SensitivityPage.module.css';
 
@@ -98,6 +100,10 @@ function SensitivityView({
 }
 
 export default function CalibrationPage() {
+  return liveApiEnabled ? <LiveCalibration /> : <SensitivityPage />;
+}
+
+function SensitivityPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const requested = params.get('state') || 'default';
