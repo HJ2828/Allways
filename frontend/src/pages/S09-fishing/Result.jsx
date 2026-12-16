@@ -14,50 +14,52 @@ import styles from './Result.module.css';
 function Result({ catches, onAgain, onCollection }) {
   return (
     <HeroGradient variant="morning-light">
-      <AppBar title="게임" />
-      <main className={styles.content}>
-        <div className={styles.hero} aria-hidden="true">
-          <img className={styles.glow} src={resultGlow} alt="" />
-          <Ieumi motion="bounce" size={274} className={styles.ieumi} />
-        </div>
+      <div className={styles.screen}>
+        <AppBar title="게임" />
+        <main className={styles.content}>
+          <div className={styles.hero} aria-hidden="true">
+            <img className={styles.glow} src={resultGlow} alt="" />
+            <Ieumi motion="bounce" size={274} className={styles.ieumi} />
+          </div>
 
-        <h2 className={styles.title}>오늘의 낚시 끝!</h2>
+          <h2 className={styles.title}>오늘의 낚시 끝!</h2>
 
-        <section className={styles.card}>
-          <h3 className={styles.cardTitle}>
-            오늘 잡은 물고기 {catches.length}마리
-          </h3>
-          <ul className={styles.list}>
-            {catches.map(({ fish }, index) => {
-              const legendary = fish.rarity === 'legendary';
-              // 이름 색은 등급으로: 전설 금색·드묾 초록 (Figma S-09F-10)
-              let nameClass = styles.name;
-              if (legendary) nameClass = `${styles.name} ${styles.legend}`;
-              else if (fish.rarity === 'uncommon')
-                nameClass = `${styles.name} ${styles.uncommon}`;
-              return (
-                <li key={`${fish.id}-${index}`} className={styles.item}>
-                  <img
-                    className={styles.fish}
-                    src={largeFishArt(fish.key)}
-                    alt=""
-                  />
-                  <span className={nameClass}>
-                    {legendary ? `${fish.name}!` : fish.name}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      </main>
+          <section className={styles.card}>
+            <h3 className={styles.cardTitle}>
+              오늘 잡은 물고기 {catches.length}마리
+            </h3>
+            <ul className={styles.list}>
+              {catches.map(({ fish }, index) => {
+                const legendary = fish.rarity === 'legendary';
+                // 이름 색은 등급으로: 전설 금색·드묾 초록 (Figma S-09F-10)
+                let nameClass = styles.name;
+                if (legendary) nameClass = `${styles.name} ${styles.legend}`;
+                else if (fish.rarity === 'uncommon')
+                  nameClass = `${styles.name} ${styles.uncommon}`;
+                return (
+                  <li key={`${fish.id}-${index}`} className={styles.item}>
+                    <img
+                      className={styles.fish}
+                      src={largeFishArt(fish.key)}
+                      alt=""
+                    />
+                    <span className={nameClass}>
+                      {legendary ? `${fish.name}!` : fish.name}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </main>
 
-      <BottomActions>
-        <Button onClick={onAgain}>한 번 더 하기</Button>
-        <Button variant="ghost" size="medium" onClick={onCollection}>
-          도감 보기
-        </Button>
-      </BottomActions>
+        <BottomActions>
+          <Button onClick={onAgain}>한 번 더 하기</Button>
+          <Button variant="ghost" size="medium" onClick={onCollection}>
+            도감 보기
+          </Button>
+        </BottomActions>
+      </div>
     </HeroGradient>
   );
 }

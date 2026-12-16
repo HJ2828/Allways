@@ -7,6 +7,7 @@
 | SCR-S09F-LOST | SCR-S09F-IDLE | 0초 도달 시 기존 획득 카드에 “물고기를 놓쳤어요...” 표시, 다시 던지기·그만 낚기 유지 | 사용자 QA 요청, `/game/fishing?state=lost` |
 | SCR-S09F-ESCAPE | SCR-S09F-LOST | 물고기가 작아지며 아래로 이동·사라짐. 동작 줄이기 환경에서는 이동 생략 | 사용자 QA 요청, 기존 물고기 에셋 재사용 |
 | SCR-S09F-RECORD | SCR-S09F-LOST | 놓침은 도감·기존 획득 기록 유지. 놓침 후 획득 0마리는 예시 3마리로 대체하지 않음 | 획득과 놓침 상태 분리, `holdClock.test.js` |
+| SCR-S09F-RESULT-MOBILE | S-09F-10 | 이음이 크기를 화면 높이에 맞추고 결과 본문을 스크롤해 마지막 물고기 이름까지 확인할 수 있습니다. ‘한 번 더 하기’와 ‘도감 보기’는 화면 하단에 표시합니다. | 모바일 화면 캡처와 사용자 요청. `/game/fishing?state=result` |
 
 ## 시간 설정
 
