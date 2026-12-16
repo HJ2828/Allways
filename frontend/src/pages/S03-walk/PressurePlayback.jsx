@@ -122,7 +122,8 @@ export default function PressurePlayback({ initialTimeMs = 0, liveFeet, paused, 
     overview,
     demo,
   );
-  const elapsed = liveFeet ? '실시간' : (time / 1000).toFixed(1) + ' / ' + demo.cycleMs / 1000 + '초';
+  const sliderLabel =
+    demo && (overview ? '전체 경로' : `${(time / 1000).toFixed(1)} / ${demo.cycleMs / 1000}초`);
   return (
     <div className={styles.panel}>
       <div className={styles.board}>
@@ -168,26 +169,25 @@ export default function PressurePlayback({ initialTimeMs = 0, liveFeet, paused, 
       <div className={styles.key}>
         약함 <span className={styles.scale} /> 강함
       </div>
-      <div className={styles.controls}>
-        <label htmlFor={sliderId}>걸음 재생</label>
-        <span>{overview ? '전체 경로' : elapsed}</span>
-        <input
-          id={sliderId}
-          type="range"
-          min={0}
-          max={demo?.cycleMs ?? 5000}
-          step={10}
-          value={liveFeet ? (paused ? 0 : 5000) : Math.round(time / 10) * 10}
-          disabled={Boolean(liveFeet)}
-          aria-valuetext={overview ? '전체 경로' : elapsed}
-          onChange={(event) => {
-            if (!liveFeet) {
+      {!isLive && (
+        <div className={styles.controls}>
+          <label htmlFor={sliderId}>걸음 재생</label>
+          <span>{sliderLabel}</span>
+          <input
+            id={sliderId}
+            type="range"
+            min={0}
+            max={demo.cycleMs}
+            step={10}
+            value={Math.round(time / 10) * 10}
+            aria-valuetext={sliderLabel}
+            onChange={(event) => {
               setMode('pause');
               setTime(event.target.valueAsNumber);
-            }
-          }}
-        />
-      </div>
+            }}
+          />
+        </div>
+      )}
       <Button
         size="medium"
         onClick={() => liveFeet ? onTogglePause() : setMode(mode === 'play' ? 'pause' : 'play')}
