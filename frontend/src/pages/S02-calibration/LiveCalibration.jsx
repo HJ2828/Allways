@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
+import { ROUTES } from '../../app/routes.js';
 import {
-  getCalibrationOverview,
   getCalibrationSteps,
   saveStandingCalibration,
 } from '../../api/calibration.js';
@@ -13,10 +13,12 @@ import IntroView from './IntroView.jsx';
 import RetryView from './RetryView.jsx';
 import StepView from './StepView.jsx';
 import { STEP_ORDER, nextStateOf } from './steps.js';
+import styles from './SensitivityPage.module.css';
 
 const firstStep = STEP_ORDER[0];
 
 export default function LiveCalibration() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [stage, setStage] = useState('default');
   const [viewData, setViewData] = useState({ status: 'loading' });
@@ -32,9 +34,9 @@ export default function LiveCalibration() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getCalibrationOverview(), getCalibrationSteps()])
-      .then(([overview, steps]) => {
-        if (active) setViewData({ status: 'ready', data: { overview, steps } });
+    getCalibrationSteps()
+      .then((steps) => {
+        if (active) setViewData({ status: 'ready', data: { steps } });
       })
       .catch(() => {
         if (active) setViewData({ status: 'error' });
@@ -127,6 +129,15 @@ export default function LiveCalibration() {
     }
   };
 
+  if (view === 'default') {
+    return (
+      <div className={styles.page}>
+        <AppBar onClose={() => navigate(ROUTES.WALK)} />
+        <IntroView status={viewData.status} onRetry={reload} onStart={start} />
+      </div>
+    );
+  }
+
   const done = view === 'done';
   return (
     <HeroGradient variant={done ? 'ambient-light' : 'focus-light'}>
@@ -135,8 +146,6 @@ export default function LiveCalibration() {
         <DoneView outcome={outcome} />
       ) : view === 'retry' ? (
         <RetryView reason={retry.reason} onRetry={() => show(retry.stepId)} />
-      ) : view === 'default' ? (
-        <IntroView {...viewData} onRetry={reload} onStart={start} />
       ) : (
         <StepView
           key={view}

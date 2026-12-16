@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   areWalkRecordsCleared,
   clearWalkRecords,
   getDeviceOverview,
 } from '../../api/index.js';
+import { getParticipantContext, subscribeParticipant } from '../../api/session.js';
 import { ONBOARDING_CONNECTION_STATE, ROUTES } from '../../app/routes.js';
 import AppBar from '../../components/AppBar.jsx';
 import Button from '../../components/Button.jsx';
@@ -199,6 +200,7 @@ function LightSensorDetails() {
 
 function DeviceDashboard({ data, state, setScreenState }) {
   const navigate = useNavigate();
+  const participant = useSyncExternalStore(subscribeParticipant, getParticipantContext);
   const disconnected = data.kind === 'disconnected';
   const [expanded, setExpanded] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -261,6 +263,12 @@ function DeviceDashboard({ data, state, setScreenState }) {
 
         {!disconnected && (
           <div className={styles.settingsRows}>
+            {participant?.participantType !== 'visitor' && (
+              <Link className={styles.detailRow} to={ROUTES.CALIBRATION}>
+                <span>감도 보정하기</span>
+                <Chevron />
+              </Link>
+            )}
             <Link
               className={styles.detailRow}
               to={ROUTES.MY_WALK}
@@ -293,10 +301,12 @@ function DeviceDashboard({ data, state, setScreenState }) {
         title="내 기록을 모두 지울까요?"
         description={'기록과 평소 걸음 기준이\n모두 지워지고 되돌릴 수 없어요'}
         confirmLabel="지우기"
+        confirmDisabled
         onConfirm={() => {
           clearWalkRecords();
           setRecordsCleared(true);
           setDeleteOpen(false);
+          navigate(ROUTES.ONBOARDING);
         }}
         onCancel={() => setDeleteOpen(false)}
       />

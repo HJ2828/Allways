@@ -15,6 +15,7 @@ import { getDailySummary } from '../../api/analysisServer.js';
 import { useScreenState } from '../../hooks/useScreenState.js';
 import AppBar from '../../components/AppBar.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
+import ScreenLoading from '../../components/ScreenLoading.jsx';
 import RecordedHomeView from './RecordedHomeView.jsx';
 import LiveWalkView from './LiveWalkView.jsx';
 import TodayView from './TodayView.jsx';
@@ -159,6 +160,9 @@ function WalkPage() {
     <HeroGradient variant={failed ? 'morning-light' : gradient}>
       <AppBar title={View === LiveWalkView ? '실시간 걸음' : '오늘의 걸음'} />
       {failed && <ErrorView onRetry={retry} />}
+      {!failed && status === 'loading' && requested !== 'live' && (
+        <ScreenLoading />
+      )}
       {!failed && (data || requested === 'live') && (
         <View
           key={View === RecordedHomeView ? entryKey : undefined}

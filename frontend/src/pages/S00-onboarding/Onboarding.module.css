@@ -5,9 +5,9 @@
 }
 
 .screen {
-  display: flex;
-  flex-direction: column;
-  min-height: max(100dvh, var(--onboarding-screen-height));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
   padding: var(--spacing-md) var(--spacing-xl)
     max(var(--spacing-lg), env(safe-area-inset-bottom));
   color: var(--color-text-primary);
@@ -50,7 +50,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-block-start: calc(var(--spacing-2xl) + var(--spacing-md));
+  min-height: 0;
+  padding-block: calc(var(--spacing-2xl) + var(--spacing-md)) var(--spacing-sm);
+  overflow-y: auto;
 }
 
 .message,
@@ -80,6 +82,7 @@
 .greeting {
   width: min(100%, 320px);
   aspect-ratio: 1;
+  flex-shrink: 0;
   margin-block-start: var(--spacing-sm);
 }
 
@@ -98,7 +101,6 @@
 .footer {
   display: grid;
   gap: calc(var(--spacing-2xl) + var(--spacing-md));
-  margin-block-start: auto;
   padding-block-start: var(--spacing-2xl);
 }
 
@@ -444,6 +446,30 @@
 }
 .routineIcon img {
   grid-area: 1 / 1;
+}
+
+@media (height < 780px) {
+  .main {
+    padding-block: var(--spacing-lg) var(--spacing-sm);
+  }
+
+  .greeting {
+    width: min(100%, 320px, 36dvh);
+  }
+
+  .product {
+    gap: var(--spacing-lg);
+    margin-block-start: var(--spacing-xl);
+  }
+
+  .pair {
+    width: min(100%, 230px, 30dvh);
+  }
+
+  .footer {
+    gap: var(--spacing-sm);
+    padding-block-start: var(--spacing-sm);
+  }
 }
 
 @media (max-width: 340px) {
