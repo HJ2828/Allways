@@ -166,7 +166,7 @@ export default function ReconnectView({
               <Button
                 variant="ghost"
                 size="medium"
-                disabled={!done || leaving}
+                disabled={leaving}
                 onClick={() => navigate(ROUTES.WALK, { replace: true })}
               >
                 홈으로
