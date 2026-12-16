@@ -162,6 +162,16 @@ export default function ReconnectView({
             >
               {continueToMyWalk ? '내 걸음 만들기' : '기기로 돌아가기'}
             </Button>
+            {continueToMyWalk && (
+              <Button
+                variant="ghost"
+                size="medium"
+                disabled={!done || leaving}
+                onClick={() => navigate(ROUTES.WALK, { replace: true })}
+              >
+                홈으로
+              </Button>
+            )}
           </BottomActions>
         </>
       )}
