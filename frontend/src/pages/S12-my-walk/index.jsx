@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import ScreenPlaceholder from '../../app/ScreenPlaceholder.jsx';
 import { ROUTES } from '../../app/routes.js';
 import { useScreenState } from '../../hooks/useScreenState.js';
@@ -32,22 +32,11 @@ function useDisconnectKey(state) {
 // 아직 만들지 않은 상태는 빈 페이지로 둡니다.
 function MyWalkPage() {
   const state = useScreenState();
-  const location = useLocation();
-  const [checkingFromDevice] = useState(
-    () => location.state?.myWalkMode === 'check',
-  );
   const [searchParams] = useSearchParams();
   useDisconnectKey(state);
   const leave = useLeaveMyWalk(); // 그만두면 들어오기 직전 기기 화면으로
 
-  if (state === 'default') {
-    return (
-      <StartView
-        onLeave={leave}
-        title={checkingFromDevice ? '내 걸음 확인하기' : '내 걸음 만들기'}
-      />
-    );
-  }
+  if (state === 'default') return <StartView onLeave={leave} />;
   if (state === 'prepare') return <PrepareView />;
   // key: 왼발 → 오른발로 넘어갈 때 타이머를 새로 시작
   if (state === 'lift') return <LiftView key="left" side="left" />;
