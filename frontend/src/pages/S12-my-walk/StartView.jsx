@@ -36,7 +36,7 @@ const REVEAL_TIMES = [
 ];
 
 // onLeave: 닫기(X)를 누르면 부름 (들어오기 직전 기기 화면으로 돌아감)
-function StartView({ onLeave, title }) {
+function StartView({ onLeave }) {
   const navigate = useNavigate();
   const [settled, setSettled] = useState(false); // 이음이가 제자리에 섰는지
   const { revealClass } = useReveal(REVEAL_TIMES);
@@ -54,7 +54,7 @@ function StartView({ onLeave, title }) {
         <Ieumi motion="alternate-lift" size={230} paused={!settled} />
       </div>
 
-      <h1 className={`${styles.title} ${revealClass(1)}`}>{title}</h1>
+      <h1 className={`${styles.title} ${revealClass(1)}`}>내 걸음 만들기</h1>
       <p className={`${styles.body} ${revealClass(2)}`}>
         평소 걷는 대로 걸으면 내 걸음을 기억해 둘게요.
         <br />
