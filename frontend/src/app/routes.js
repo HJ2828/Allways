@@ -16,6 +16,7 @@ export const ROUTES = Object.freeze({
   OUTING: '/outing',
   // 개발 확인용 (실제 화면 아님): 공통 컴포넌트 모음
   DEV_COMPONENTS: '/dev/components',
+  DEV_BLE: '/dev/ble',
 });
 
 // ALLWays 화면의 공통 하단 탭. ThinQ 외출·귀가는 자체 하단 메뉴를 사용합니다.

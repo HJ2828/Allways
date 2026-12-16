@@ -15,6 +15,10 @@ import ModalDialog from '../../components/ModalDialog.jsx';
 import { useScreenState } from '../../hooks/useScreenState.js';
 import ConnectView from './ConnectView.jsx';
 import ReconnectView from './ReconnectView.jsx';
+import { deviceConnection } from '../../ble/connectionCheck.js';
+import { getLiveDeviceOverview } from '../../api/liveDevice.js';
+import { useBleDevice } from '../../hooks/useBleDevice.js';
+import chargingIcon from '../../assets/icons/charging.svg';
 import styles from './DevicePage.module.css';
 
 const DEVICE_STATES = [
@@ -36,6 +40,7 @@ const SENSOR_LABELS = {
   normal: '정상',
   broken: '단선 의심',
   saturated: '포화',
+  missing: '연결 없음',
 };
 
 function Chevron({ direction = 'right' }) {
@@ -60,7 +65,12 @@ function DeviceCard({ side, device }) {
 
   return (
     <Card className={styles.deviceCard} aria-label={`${label} 인솔`}>
-      <h2 className={styles.footLabel}>{label}</h2>
+      <div className={styles.footHeading}>
+        <h2 className={styles.footLabel}>{label}</h2>
+        {device.charging && (
+          <img className={styles.chargingIcon} src={chargingIcon} alt="충전 중" />
+        )}
+      </div>
       <p className={styles.batteryValue}>
         {device.batteryPercent === null ? '—' : `${device.batteryPercent}%`}
       </p>
@@ -174,15 +184,14 @@ function SensorDetails({ sensors, disconnected = false }) {
 
 function DeviceDashboard({ data, state, setScreenState }) {
   const navigate = useNavigate();
-  const disconnected = state === 'S-01c-2';
+  const disconnected = data.kind === 'disconnected';
   const [expanded, setExpanded] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [recordsCleared, setRecordsCleared] = useState(areWalkRecordsCleared);
 
-  const connect = () => {
-    setScreenState('S-01c-1');
-  };
-  const disconnect = () => {
+  const connect = () => setScreenState('reconnect');
+  const disconnect = async () => {
+    await deviceConnection.disconnectAll();
     setScreenState('S-01c-2');
   };
 
@@ -315,6 +324,13 @@ function DevicePage() {
     data: null,
     state: null,
   });
+  const ble = useBleDevice();
+  const [nowMs, setNowMs] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (state === 'S-01c-1' || RECONNECT_PHASES[state]) return undefined;
@@ -340,9 +356,17 @@ function DevicePage() {
 
   // S-01c-1 연결 전: 깔창 연결 화면 (ConnectView, 양민주). 연결되면 S-12 내 걸음 만들기로 이어집니다.
   if (state === 'S-01c-1') return <ConnectView />;
-  if (RECONNECT_PHASES[state])
-    return <ReconnectView key={state} initialPhase={RECONNECT_PHASES[state]} />;
+  if (RECONNECT_PHASES[state]) return <ReconnectView />;
 
+  if (state === 'default' || state === 'S-01c-2') {
+    return (
+      <DeviceDashboard
+        data={getLiveDeviceOverview(ble, nowMs)}
+        state={state}
+        setScreenState={setScreenState}
+      />
+    );
+  }
   if (result.status !== 'ready' || result.state !== state) return null;
 
   return (

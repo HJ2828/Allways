@@ -28,7 +28,7 @@ export const deviceOverview = {
     kind: 'dashboard',
     title: '연결 상태를 확인해주세요.',
     indicator: 'right-off',
-    left: { batteryPercent: 18, batteryTone: 'warning', status: 'recording', received: '수신 —' },
+    left: { batteryPercent: 18, batteryTone: 'warning', status: 'recording', received: '수신 —', charging: true },
     right: { batteryPercent: 9, batteryTone: 'critical', status: 'waiting', received: '수신 —' },
     sensorSummary: '확인 필요',
     sensorDetails: {

@@ -114,6 +114,9 @@
 
 .tag {
   flex: none;
+  border: 0;
+  font-family: var(--font-family);
+  cursor: pointer;
   padding: var(--spacing-xs) var(--device-reconnect-title-gap);
   border-radius: var(--radius-pill);
   color: var(--color-status-good);
@@ -124,6 +127,10 @@
   transition:
     color 300ms ease,
     background-color 300ms ease;
+}
+
+.tag:disabled {
+  cursor: default;
 }
 
 .searchingTag {

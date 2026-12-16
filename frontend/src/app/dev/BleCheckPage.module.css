@@ -1,0 +1,46 @@
+.page {
+  min-height: 100%;
+  padding: var(--spacing-2xl) var(--spacing-xl) 48px;
+  background: var(--color-bg-canvas);
+}
+
+.header { margin-bottom: var(--spacing-xl); }
+.eyebrow { margin: 0 0 var(--spacing-xs); color: var(--color-text-tertiary); font-size: var(--font-caption-size); }
+h1 { margin: 0; font-size: var(--font-title-size); line-height: var(--font-title-line); }
+.description { margin: var(--spacing-sm) 0 0; font-size: var(--font-body-size); line-height: var(--font-body-line); color: var(--color-text-secondary); }
+
+.notice { padding: var(--spacing-md); border-radius: var(--radius-sm); background: var(--color-bg-warning-subtle); color: var(--color-text-warning); font-size: var(--font-caption-size); line-height: var(--font-caption-line); }
+.list { display: grid; gap: var(--spacing-lg); margin-top: var(--spacing-xl); }
+.card { padding: var(--spacing-lg); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); background: var(--color-bg-surface); }
+.cardHeader { display: flex; justify-content: space-between; gap: var(--spacing-md); align-items: flex-start; }
+h2 { margin: 0; font-size: var(--font-subtitle-size); line-height: var(--font-subtitle-line); }
+.cardHeader p { margin: var(--spacing-xs) 0 0; color: var(--color-text-tertiary); font-size: var(--font-caption-size); }
+.status { flex: 0 0 auto; padding: 4px 8px; border-radius: var(--radius-pill); font-size: var(--font-caption-size); }
+.connected { background: var(--color-status-good-subtle); color: var(--color-status-good); }
+.connecting { background: var(--color-bg-warning-subtle); color: var(--color-text-warning); }
+.error, .disconnected { background: var(--color-bg-brand-subtle); color: var(--color-status-critical); }
+.idle { background: var(--color-bg-subtle); color: var(--color-text-secondary); }
+.details { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-sm) var(--spacing-md); margin: var(--spacing-lg) 0; }
+.details div { min-width: 0; }
+dt { color: var(--color-text-tertiary); font-size: var(--font-caption-size); }
+dd { margin: 2px 0 0; overflow-wrap: anywhere; font-size: var(--font-caption-size); }
+.error { margin: 0 0 var(--spacing-md); padding: var(--spacing-sm); border-radius: var(--radius-sm); font-size: var(--font-caption-size); line-height: var(--font-caption-line); }
+.packet { margin: 0 0 var(--spacing-lg); padding: var(--spacing-md); border-radius: var(--radius-sm); background: var(--color-bg-canvas); font-size: var(--font-caption-size); }
+.packet h3 { margin: 0 0 var(--spacing-xs); font-size: var(--font-body-size); }
+.packet p { margin: 0 0 var(--spacing-sm); color: var(--color-text-tertiary); }
+.sample { display: grid; gap: 2px; padding: var(--spacing-sm) 0; border-top: 1px solid var(--color-border-default); }
+.sample span { overflow-wrap: anywhere; }
+.packet details { margin-top: var(--spacing-sm); }
+.packet code { display: block; margin-top: var(--spacing-xs); overflow-wrap: anywhere; font-size: 11px; line-height: 16px; }
+.analysis { margin: 0 0 var(--spacing-lg); padding: var(--spacing-md); border: 1px solid var(--color-border-soft); border-radius: var(--radius-sm); background: var(--color-status-good-subtle); }
+.analysis h3 { margin: 0 0 var(--spacing-sm); font-size: var(--font-body-size); }
+.analysisGrid { display: grid; gap: var(--spacing-sm); }
+.analysisGrid div { display: flex; justify-content: space-between; gap: var(--spacing-md); }
+.analysisGrid span { color: var(--color-text-secondary); }
+.analysisGrid strong { text-align: right; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-sm); }
+button { min-height: var(--button-height-md); border: 0; border-radius: var(--radius-sm); background: var(--color-bg-brand); color: var(--color-text-on-brand); font: inherit; font-weight: var(--font-weight-semibold); cursor: pointer; }
+button:disabled { background: var(--color-bg-disabled); color: var(--color-text-disabled); cursor: default; }
+.secondary { border: 1px solid var(--color-border-strong); background: transparent; color: var(--color-text-primary); }
+.secondary:disabled { border-color: var(--color-border-default); }
+.footer { margin: var(--spacing-xl) 0 0; color: var(--color-text-tertiary); font-size: var(--font-caption-size); line-height: var(--font-caption-line); }
