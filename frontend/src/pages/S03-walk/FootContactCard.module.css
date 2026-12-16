@@ -22,11 +22,11 @@
 
 .live .circle:not(.touching) {
   background: var(--color-bg-brand);
+  opacity: 0.35;
 }
 
-.live .leftContact .circle {
-  background: var(--color-status-good-subtle);
-}
+.live .touching { background: var(--color-status-good-subtle); }
+.live .leftContact .circle { background: var(--color-status-good-subtle); }
 
 .title {
   font-size: var(--font-subtitle-size);
@@ -80,6 +80,35 @@
   transform: translateX(-50%);
 }
 
+.sensorOverlay {
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  width: 31px;
+  height: 72px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  mask-image: url('../../assets/insole/c4-left-none.svg');
+  mask-size: 100% 100%;
+}
+
+.rightOverlay {
+  mask-image: url('../../assets/insole/c4-right-none.svg');
+}
+
+.sensorSpot {
+  position: absolute;
+  width: 23px;
+  height: 23px;
+  border-radius: var(--radius-pill);
+}
+
+.forefootInner { top: 27%; left: 65%; }
+.forefootOuter { top: 43%; left: 34%; }
+.heel { top: 80%; left: 50%; }
+.rightOverlay .forefootInner { left: 34%; }
+.rightOverlay .forefootOuter { left: 65%; }
+
 .name {
   font-size: var(--font-body-md-size);
   font-weight: var(--font-weight-semibold);
@@ -87,13 +116,13 @@
   color: var(--color-text-primary);
 }
 
-.leftContact .circle {
+.card:not(.live) .leftContact .circle {
   background-color: color-mix(in srgb, var(--color-status-good-subtle) 65%, var(--color-sage));
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .leftContact .circle,
-  .leftContact .insole {
+  .card:not(.live) .leftContact .circle,
+  .card:not(.live) .leftContact .insole {
     animation: deepenContact 1.4s ease-in-out both;
   }
   @keyframes deepenContact {
