@@ -12,26 +12,61 @@ import IeumiSwitch from '../../components/IeumiSwitch.jsx';
 import styles from './ReconnectView.module.css';
 
 const INTRO_MS = 2000;
+const STATUS_MIN_MS = 400;
 const INSOLES = [
   { side: 'left', deviceName: 'INSOLE-L' },
   { side: 'right', deviceName: 'INSOLE-R' },
 ];
 
-export default function ReconnectView({ initialPhase = 'intro', continueToMyWalk = false }) {
+export default function ReconnectView({
+  initialPhase = 'intro',
+  continueToMyWalk = false,
+  autoReconnect = true,
+}) {
   const navigate = useNavigate();
   const feet = useBleDevice();
   const [phase, setPhase] = useState(initialPhase);
   const [leaving, setLeaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(() => ({
+    left: autoReconnect && initialPhase !== 'intro',
+    right: autoReconnect && initialPhase !== 'intro',
+  }));
+
+  useEffect(() => {
+    if (phase === 'intro' || !autoReconnect) return undefined;
+    // 다시 연결은 현재 GATT도 실제로 끊고 같은 기기로 새 연결을 엽니다.
+    let active = true;
+    const timers = [];
+    for (const { side } of INSOLES) {
+      const startedAt = Date.now();
+      deviceConnection.reconnect(side, { force: true }).finally(() => {
+        if (!active) return;
+        const wait = Math.max(0, STATUS_MIN_MS - (Date.now() - startedAt));
+        timers.push(window.setTimeout(() => {
+          if (active) setRefreshing((current) => ({ ...current, [side]: false }));
+        }, wait));
+      });
+    }
+    return () => {
+      active = false;
+      timers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, [phase, autoReconnect]);
 
   useEffect(() => {
     if (phase !== 'intro') return undefined;
-    const timer = window.setTimeout(() => setPhase('searching'), INTRO_MS);
+    const timer = window.setTimeout(() => {
+      if (autoReconnect) setRefreshing({ left: true, right: true });
+      setPhase('searching');
+    }, INTRO_MS);
     return () => window.clearTimeout(timer);
-  }, [phase]);
+  }, [phase, autoReconnect]);
 
-  const done = INSOLES.every(({ side }) => feet[side].status === 'connected');
-  const choosing = INSOLES.some(({ side }) => feet[side].status === 'connecting');
-  const motion = leaving ? null : done ? 'dance-rhythm' : phase !== 'intro' ? 'loading' : 'greet';
+  const done = INSOLES.every(({ side }) =>
+    !refreshing[side] && feet[side].status === 'connected');
+  const choosing = INSOLES.some(({ side }) =>
+    refreshing[side] || ['connecting', 'reconnecting'].includes(feet[side].status));
+  const motion = leaving ? null : phase === 'intro' ? 'greet' : done ? 'dance-rhythm' : 'loading';
 
   function finishConnection() {
     if (!continueToMyWalk) {
@@ -50,9 +85,8 @@ export default function ReconnectView({ initialPhase = 'intro', continueToMyWalk
   }
 
   function select(side) {
-    if (feet[side].status === 'connecting') return;
+    if (feet[side].status === 'connected') return;
     if (choosing) return;
-    if (feet[side].status === 'connected') deviceConnection.close(side);
     deviceConnection.connect(side);
   }
 
@@ -86,7 +120,9 @@ export default function ReconnectView({ initialPhase = 'intro', continueToMyWalk
             <ul className={styles.list} aria-live="polite" aria-label="인솔 연결 상태">
               {INSOLES.map((insole) => {
                 const foot = feet[insole.side];
-                const connected = foot.status === 'connected';
+                const connected = foot.status === 'connected' && !refreshing[insole.side];
+                const connecting = refreshing[insole.side] ||
+                  ['connecting', 'reconnecting'].includes(foot.status);
                 return (
                   <li
                     key={insole.side}
@@ -97,17 +133,23 @@ export default function ReconnectView({ initialPhase = 'intro', continueToMyWalk
                     <div className={styles.name}>
                       <strong>{insole.side === 'left' ? '왼발 인솔' : '오른발 인솔'}</strong>
                       <span>{foot.deviceName ?? insole.deviceName}</span>
-                      {foot.error && <span role="alert">{foot.error}</span>}
                     </div>
-                    <button
-                      type="button"
-                      className={`${styles.tag} ${connected ? '' : styles.searchingTag}`}
-                      disabled={choosing || (continueToMyWalk && leaving)}
-                      onClick={() => select(insole.side)}
-                      aria-label={`${insole.side === 'left' ? '왼발' : '오른발'} 인솔 ${connected ? '다시 연결' : '연결'}`}
-                    >
-                      {connected ? '연결됨' : foot.status === 'connecting' ? '찾는 중' : '연결하기'}
-                    </button>
+                    {connected ? (
+                      <span className={`${styles.tag} ${styles.connectedTag}`}>
+                        연결됨
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`${styles.tag} ${styles.searchingTag}`}
+                        disabled={choosing}
+                        onClick={() => select(insole.side)}
+                        aria-label={`${insole.side === 'left' ? '왼발' : '오른발'} 인솔 연결`}
+                      >
+                        {connecting || autoReconnect && foot.status === 'idle' && phase === 'searching'
+                          ? '연결 중…' : '연결하기'}
+                      </button>
+                    )}
                   </li>
                 );
               })}

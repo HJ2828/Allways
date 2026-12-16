@@ -31,6 +31,8 @@
   --device-reconnect-card-height: 156px;
   --device-reconnect-name-line: 23px;
   --device-reconnect-detail-line: 18px;
+  --device-reconnect-tag-width: 60px;
+  --device-reconnect-tag-height: 26px;
   --analysis-sheet-duration: 300ms;
   --analysis-hour-bar-width: 7px;
   --analysis-hour-empty-height: 3px;

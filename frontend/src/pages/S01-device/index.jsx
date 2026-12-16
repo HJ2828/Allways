@@ -26,7 +26,15 @@ const RECONNECT_STATES = new Set([
   'reconnect-searching',
   'reconnect-done',
   ONBOARDING_CONNECTION_STATE,
+  'connect',
 ]);
+const RECONNECT_PHASES = {
+  reconnect: 'intro',
+  'reconnect-searching': 'searching',
+  'reconnect-done': 'done',
+  [ONBOARDING_CONNECTION_STATE]: 'intro',
+  connect: 'intro',
+};
 const DEVICE_STATES = [
   'default',
   'S-01b',
@@ -188,7 +196,7 @@ function DeviceDashboard({ data, state, setScreenState }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [recordsCleared, setRecordsCleared] = useState(areWalkRecordsCleared);
 
-  const connect = () => setScreenState('reconnect');
+  const connect = () => setScreenState('connect');
   const disconnect = async () => {
     await deviceConnection.disconnectAll();
     setScreenState('S-01c-2');
@@ -357,7 +365,12 @@ function DevicePage() {
   if (state === 'S-01c-1') return <ConnectView />;
   if (RECONNECT_STATES.has(state)) {
     return (
-      <ReconnectView continueToMyWalk={state === ONBOARDING_CONNECTION_STATE} />
+      <ReconnectView
+        key={state}
+        initialPhase={RECONNECT_PHASES[state]}
+        continueToMyWalk={state === ONBOARDING_CONNECTION_STATE}
+        autoReconnect={state !== ONBOARDING_CONNECTION_STATE && state !== 'connect'}
+      />
     );
   }
 

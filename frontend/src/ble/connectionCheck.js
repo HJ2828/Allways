@@ -76,6 +76,10 @@ export function createConnectionCheck({ connection = ble } = {}) {
         lostPackets: foot.lostSamples,
         lastPacketAt: foot.lastPacketAt == null ? null : new Date(foot.lastPacketAt).toISOString(),
         latestPacket: connected ? previous.latestPacket : null,
+        lastSequence: connected ? previous.lastSequence : null,
+        receiveRateHz: connected ? previous.receiveRateHz : 0,
+        sensorStatus: connected ? previous.sensorStatus : ['normal', 'normal', 'normal'],
+        footState: connected ? previous.footState : null,
         error: foot.error,
       });
     }
@@ -128,6 +132,7 @@ export function createConnectionCheck({ connection = ble } = {}) {
 
   return {
     connect: (side) => connection.connectFoot(side),
+    reconnect: (side, options) => connection.reconnectFoot(side, options),
     close: (side) => connection.disconnectFoot(side),
     disconnectAll: () => SIDES.forEach((side) => connection.disconnectFoot(side)),
     getState: () => state,
