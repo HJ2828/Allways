@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   areWalkRecordsCleared,
   clearWalkRecords,
   getDeviceOverview,
 } from '../../api/index.js';
+import { getParticipantContext, subscribeParticipant } from '../../api/session.js';
 import { ONBOARDING_CONNECTION_STATE, ROUTES } from '../../app/routes.js';
 import AppBar from '../../components/AppBar.jsx';
 import Button from '../../components/Button.jsx';
@@ -191,6 +192,7 @@ function SensorDetails({ sensors, disconnected = false }) {
 
 function DeviceDashboard({ data, state, setScreenState }) {
   const navigate = useNavigate();
+  const participant = useSyncExternalStore(subscribeParticipant, getParticipantContext);
   const disconnected = data.kind === 'disconnected';
   const [expanded, setExpanded] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -251,6 +253,12 @@ function DeviceDashboard({ data, state, setScreenState }) {
 
         {!disconnected && (
           <div className={styles.settingsRows}>
+            {participant?.participantType !== 'visitor' && (
+              <Link className={styles.detailRow} to={ROUTES.CALIBRATION}>
+                <span>감도 보정하기</span>
+                <Chevron />
+              </Link>
+            )}
             <Link
               className={styles.detailRow}
               to={ROUTES.MY_WALK}

@@ -95,11 +95,6 @@ export default function RecordedHomeView({ data, noRecord = false }) {
             title="실시간 걸음 확인하기"
             description="실시간으로 내 걸음 확인하기"
           />
-          <LinkCard
-            to={ROUTES.CALIBRATION}
-            title="측정값이 다르게 느껴진다면?"
-            description="내 걸음 다시 측정하기"
-          />
         </div>
       )}
     </main>
