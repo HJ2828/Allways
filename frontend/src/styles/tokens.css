@@ -213,6 +213,9 @@
   --color-bg-critical: #c7372f;      /* 위험 동작 버튼 */
   --color-bg-disabled: #e2dfda;      /* 비활성 버튼 */
   --color-bg-warning-subtle: #fff5e0; /* "실험" 배지 */
+  --color-onboarding-fishing-sky: #fce7d3;
+  --color-onboarding-fishing-water: #77bcd1;
+  --color-onboarding-home: #d9edf1;
   --color-bg-subtle: #eeeceb;        /* 진행 막대 바탕 */
   --color-overlay: rgba(36, 40, 33, 0.45); /* 시트 뒤 어둡게 (S-04d "어둡게") */
 
@@ -289,6 +292,8 @@
   /* 그라데이션 아래쪽을 화면 배경으로 녹이는 덮개 (Figma "White fade · editable gradient") */
   --gradient-fade-to-canvas: linear-gradient(180deg, rgba(246,245,240,0) 0%, rgba(246,245,240,0) 28%, rgba(246,245,240,0.2) 55%, rgba(246,245,240,0.65) 78%, #f6f5f0 100%);
   --gradient-hero-height: 458px;
+  --onboarding-hero-height: 540px;
+  --onboarding-screen-height: 780px;
 
   /* ── 간격 ── */
   --spacing-2xs: 2px;

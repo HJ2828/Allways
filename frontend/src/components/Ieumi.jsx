@@ -20,6 +20,12 @@ const SUPPORTS_ALPHA_WEBM =
     canPlayType: (type) => document.createElement('video').canPlayType(type),
   });
 
+const SUPPORTS_APPLE_HEVC =
+  typeof document !== 'undefined' &&
+  typeof navigator !== 'undefined' &&
+  /Apple/i.test(navigator.vendor) &&
+  Boolean(document.createElement('video').canPlayType('video/mp4; codecs="hvc1"'));
+
 // motion: 모션 이름 (IEUMI_MOTIONS 중 하나)
 // loop: 반복 재생 (기본 true, appear만 기본 false) / size: 가로·세로 크기 px (기본 140)
 // paused: true면 지금 장면에서 멈춤, false가 되면 이어서 재생 (기본 false. 예: 자전거를 멈췄을 때)
@@ -32,6 +38,7 @@ const SUPPORTS_ALPHA_WEBM =
 // 자동 재생·소리 없음·인라인 재생. 영상이 안 되면 첫 프레임 그림이 멈춘 채로 보입니다.
 function Ieumi({
   motion,
+  hevcSource,
   loop,
   size = 140,
   className,
@@ -85,7 +92,8 @@ function Ieumi({
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [reverse, reverseRate, motion]);
-  const src = VIDEO_BY_MOTION[motion];
+  const useHevc = Boolean(hevcSource && SUPPORTS_APPLE_HEVC);
+  const src = useHevc ? hevcSource : VIDEO_BY_MOTION[motion];
   const poster = POSTER_BY_MOTION[motion];
   const box = { width: size, height: size };
   const classes = className ? `${styles.ieumi} ${className}` : styles.ieumi;
@@ -96,7 +104,7 @@ function Ieumi({
     return <span className={classes} style={box} aria-hidden="true" />;
   }
 
-  if (!SUPPORTS_ALPHA_WEBM || videoFailed) {
+  if ((!useHevc && !SUPPORTS_ALPHA_WEBM) || videoFailed) {
     const webp = WEBP_BY_MOTION[motion];
     if (webp) {
       return (

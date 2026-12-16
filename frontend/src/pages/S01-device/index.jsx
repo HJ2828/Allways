@@ -5,7 +5,7 @@ import {
   clearWalkRecords,
   getDeviceOverview,
 } from '../../api/index.js';
-import { ROUTES } from '../../app/routes.js';
+import { ONBOARDING_CONNECTION_STATE, ROUTES } from '../../app/routes.js';
 import AppBar from '../../components/AppBar.jsx';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
@@ -21,20 +21,19 @@ import { useBleDevice } from '../../hooks/useBleDevice.js';
 import chargingIcon from '../../assets/icons/charging.svg';
 import styles from './DevicePage.module.css';
 
+const RECONNECT_STATES = new Set([
+  'reconnect',
+  'reconnect-searching',
+  'reconnect-done',
+  ONBOARDING_CONNECTION_STATE,
+]);
 const DEVICE_STATES = [
   'default',
   'S-01b',
   'S-01c-1',
   'S-01c-2',
-  'reconnect',
-  'reconnect-searching',
-  'reconnect-done',
+  ...RECONNECT_STATES,
 ];
-const RECONNECT_PHASES = {
-  reconnect: 'intro',
-  'reconnect-searching': 'searching',
-  'reconnect-done': 'done',
-};
 
 const SENSOR_LABELS = {
   normal: '정상',
@@ -333,7 +332,7 @@ function DevicePage() {
   }, []);
 
   useEffect(() => {
-    if (state === 'S-01c-1' || RECONNECT_PHASES[state]) return undefined;
+    if (state === 'S-01c-1' || RECONNECT_STATES.has(state)) return undefined;
     let active = true;
     getDeviceOverview(state === 'S-01c-2' ? 'disconnected' : state)
       .then((data) => {
@@ -356,7 +355,11 @@ function DevicePage() {
 
   // S-01c-1 연결 전: 깔창 연결 화면 (ConnectView, 양민주). 연결되면 S-12 내 걸음 만들기로 이어집니다.
   if (state === 'S-01c-1') return <ConnectView />;
-  if (RECONNECT_PHASES[state]) return <ReconnectView />;
+  if (RECONNECT_STATES.has(state)) {
+    return (
+      <ReconnectView continueToMyWalk={state === ONBOARDING_CONNECTION_STATE} />
+    );
+  }
 
   if (state === 'default' || state === 'S-01c-2') {
     return (

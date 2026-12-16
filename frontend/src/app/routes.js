@@ -2,6 +2,7 @@
 // 다른 화면으로 이동할 때는 주소 문자열 대신 이 상수를 사용합니다.
 export const ROUTES = Object.freeze({
   WALK: '/walk',
+  ONBOARDING: '/onboarding',
   VISITOR: '/visitor',
   SUMMARY: '/walk/summary',
   MY_WALK: '/my-walk',
@@ -20,6 +21,8 @@ export const ROUTES = Object.freeze({
   DEV_BLE: '/dev/ble',
   DEV_BLE_FRONT_CHECK: '/dev/ble/frontcheck',
 });
+
+export const ONBOARDING_CONNECTION_STATE = 'onboarding-connect';
 
 // ALLWays 화면의 공통 하단 탭. ThinQ 외출·귀가는 자체 하단 메뉴를 사용합니다.
 export const ROUTES_WITH_BOTTOM_NAV = Object.freeze([
