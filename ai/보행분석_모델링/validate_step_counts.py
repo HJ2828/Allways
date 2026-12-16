@@ -88,6 +88,78 @@ def run_models(models: Models, fr: pd.DataFrame, cal: ours.Calibration):
     return segs, built
 
 
+# ---------------------------------------------------------------- 하루 전체 분석 (upload_daily_analysis.py가 씀)
+METRIC_NAMES = ('stance_ms', 'swing_ms', 'stride_ms', 'cadence_spm', 'heel_strike')
+
+
+def aggregate_metrics(rows: list[dict]) -> list[dict]:
+    """걸음별 값 → 지표·발(L/R/B)별 n·합·제곱합. 원시 걸음 값은 여기서 끝나고 밖으로 나가지 않습니다."""
+    out = []
+    for name in METRIC_NAMES:
+        for side in ('L', 'R', 'B'):
+            v = [r[name] for r in rows if r.get(name) is not None and (side == 'B' or r['side'] == side)]
+            if v:
+                out.append(dict(metric=name, side=side, n=len(v), sum_value=round(float(np.sum(v)), 6),
+                                sumsq_value=round(float(np.sum(np.square(v))), 6)))
+    return out
+
+
+def analyze_day(src: Path, day: str, cal: ours.Calibration, models: Models) -> dict:
+    """하루 CSV 전체(한국 날짜 day)를 분석해 업로드할 요약을 돌려줍니다.
+    model_steps_*  = 모델(닿음 검출)의 유효 걸음 수 (방식과 무관한 모델 자체의 값)
+    event_method_* = 발마다 모델 유효 걸음이 앱 규칙(app_rule_replay) 유효 걸음의 80% 미만이면 'rule'(앱 규칙), 아니면 'model'
+    metrics        = 위에서 고른 방식의 유효 걸음으로 만든 지표 (stance·swing·stride 는 ms, cadence 는 걸음/분, heel_strike 는 0/1)
+    walking_share  = 기록된 시간 중 모델이 평지 걷기로 본 시간의 비율 (두 발 합산)
+    걸음 수·지표는 닿음이 그날 한국 날짜 안에 있는 유효 걸음만 셉니다."""
+    a = kst_ms(day, '00:00:00')
+    b = a + 86400000 - 1
+    df = AD.read_daily(src)
+    df = df[(df.ts_ms >= a) & (df.ts_ms <= b)]
+    if df.empty:
+        raise SystemExit(f'{src.name}: {day}(한국 날짜)에 해당하는 기록이 없습니다.')
+    fr = AD.adapt(df, origin='foot', source_name=src.name)
+    t0 = {'L': int(df[df.side == 'left'].ts_ms.min()) if (df.side == 'left').any() else 0,
+          'R': int(df[df.side == 'right'].ts_ms.min()) if (df.side == 'right').any() else 0}
+    segs, built = run_models(models, fr, cal)
+    app = [x for x in replay(src) if a <= x['contactAt'] <= b]
+    sides, rows, warnings = {}, [], []
+    for side in ('L', 'R'):
+        keys = [s.key for s in segs if s.side == side]
+        parts = [built['model'][k][0] for k in keys if len(built['model'][k][0])]
+        d = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=['t_on', 'valid'])
+        d = d[d['valid']].copy() if len(d) else d
+        if len(d):
+            d['abs_on'] = d['t_on'] * 1000 + t0[side]
+            d = d[(d['abs_on'] >= a) & (d['abs_on'] <= b)]
+        ap = [x for x in app if x['side'] == side and x['isValid']]
+        nm, na = len(d), len(ap)
+        use = 'rule' if (na > 0 and nm < (1 - C.EVENT_DISAGREE_WARN) * na) else 'model'
+        sides[side] = dict(model=nm, app=na, use=use)
+        if use == 'rule':
+            warnings.append(f"{'왼발' if side == 'L' else '오른발'}: 모델 걸음 {nm}개가 앱 규칙 {na}개의 80% 미만이라 앱 규칙으로 지표를 만들었습니다.")
+            for x in ap:
+                st = x['strideMs']
+                rows.append(dict(side=side, stance_ms=x['stanceMs'], swing_ms=x['swingMs'], stride_ms=st,
+                                 cadence_spm=120000.0 / st if st else None, heel_strike=1 if x['strikeType'] == 'heel' else 0))
+        else:
+            for r in d.itertuples():
+                rows.append(dict(side=side, stance_ms=r.stance_s * 1000, swing_ms=r.swing_s * 1000, stride_ms=r.cycle_s * 1000,
+                                 cadence_spm=r.cadence_spm, heel_strike=1 if r.strike_type == 'heel' else 0))
+    total = sum(len(s.t) for s in segs)
+    walk = sum(int(np.sum(np.asarray(s.activity) == 'flat_walk')) for s in segs if s.activity is not None)
+    # M1 끊김 경고 (ADC 20 미만이 20% 넘는 발)
+    for sd, name in (('left', '왼발'), ('right', '오른발')):
+        m1 = pd.to_numeric(df[df.side == sd].m1_adc, errors='coerce')
+        if len(m1) and float((m1 < 20).mean()) > 0.20:
+            warnings.append(f'{name} 앞발 안쪽(M1) 신호가 0 근처인 시간이 {float((m1 < 20).mean()) * 100:.0f}%입니다. 착지 유형을 믿기 어렵습니다.')
+    warnings += [w[:190] for w in cal.warnings]
+    return dict(model_steps_left=sides['L']['model'], model_steps_right=sides['R']['model'],
+                event_method_left=sides['L']['use'], event_method_right=sides['R']['use'],
+                walking_share=round(walk / total, 4) if total else None, warnings=warnings[:20],
+                metrics=aggregate_metrics(rows), app_steps={s: sides[s]['app'] for s in sides},
+                model_names=models.names)
+
+
 # ---------------------------------------------------------------- 구간 한 개
 def seg_row(name: str, src: Path, day: str, t_from: str, t_to: str, real: int, app: list, cal, models, no_model: bool):
     a, b = kst_ms(day, t_from), kst_ms(day, t_to) + 999

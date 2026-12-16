@@ -1,7 +1,7 @@
 // 날짜별 CSV를 앱의 걸음 판정(frontend/src/ble/steps.js + STEP_RULES)으로 그대로 재생합니다.
 // 사용: node app_rule_replay.mjs <날짜별 CSV> [출력.json]   (출력을 생략하면 표준출력)
 // 앱과 같은 방식: 발마다 따로, 1초 넘는 끊김에서 구간을 나눔, 패킷(2샘플)마다 push, 빠진 샘플 수를 lost로 전달.
-// 출력: 걸음 목록 [{side, contactAt, liftAt, stanceMs, strideMs, strikeType, isValid}] (UTC ms)
+// 출력: 걸음 목록 [{side, contactAt, liftAt, stanceMs, swingMs, strideMs, strikeType, isValid}] (UTC ms)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve, dirname } from 'node:path';
@@ -40,7 +40,7 @@ for (const side of ['left', 'right']) {
     const det = createStepDetector(side, { rules: STEP_RULES });
     const seg = s.slice(x, y + 1);
     const push = (r) => out.push(...r.map((st) => ({
-      side: st.side, contactAt: st.contactAt, liftAt: st.liftAt, stanceMs: st.stanceMs,
+      side: st.side, contactAt: st.contactAt, liftAt: st.liftAt, stanceMs: st.stanceMs, swingMs: st.swingMs,
       strideMs: st.strideMs, strikeType: st.strikeType, isValid: st.isValid })));
     for (let i = 0; i < seg.length; i += 2) {
       const grp = seg.slice(i, i + 2); let lost = 0;
