@@ -109,7 +109,7 @@ def test_all_participant_routes_require_bearer_without_opening_db():
                     assert reply.status_code == 401, (method, path, reply.status_code)
                     assert reply.headers["www-authenticate"] == "Bearer"
                     count += 1
-            assert count == 31  # +1: records/deletion-challenge (2026-12-14), +4: analysis/days·compare·compare/summary·daily
+            assert count == 33  # +1: records/deletion-challenge (2026-12-14), +4: analysis/days·compare·compare/summary·daily, +2: ai-analysis/runs·ai-analysis
             assert client.get("/api/config").status_code == 200
     finally:
         app.dependency_overrides.pop(get_conn)

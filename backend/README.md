@@ -7,6 +7,7 @@ API 명세는 [docs/gom991002/05_백엔드_API_1차.md](../docs/gom991002/05_백
 | --- | --- |
 | `app/main.py` | 읽기 API (S-03 오늘의 걸음과 비교 문장·이번 주·분석 진행도, S-10 공유 설정, S-01 내 기록 지우기) |
 | `app/sync.py` | 업로드 API (걸음·이벤트 묶음, 한 번에 걸음 1,000 · 이벤트 200까지) |
+| `app/ai_analysis.py` | 보행 AI 모델 하루 분석 결과 업로드·조회 (`POST …/ai-analysis/runs`, `GET …/ai-analysis?date=`, compare 응답의 `ai_analysis`) |
 | `app/family.py` | S-10 가족 화면 한 주 요약 (API-17: 걸음 수·걸은 날·평소와 달랐던 날 수) |
 | `app/sentences.py` | S-03 평소 비교 문장·오늘의 걸음 특징 (문장 규칙, 금지 표현 검사) |
 | `scripts/purge_after_demo.py` | 시연 후 서버 기록 전부 삭제 (D-13 A). 기본은 행 수만 보여 주고, `--yes`일 때 지움 |
