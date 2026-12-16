@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
 import { ble } from '../../ble/index.js';
 import { getMyWalkBaseline, isFreshFoot, isWholeFootLifted } from '../../ble/myWalkMeasurement.js';
+import { getImuCalibration, imuPitch, saveImuPose } from '../../ble/imuCalibration.js';
 import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
@@ -52,6 +53,8 @@ function LiftView({ side = 'left' }) {
   const [phase, setPhase] = useState('waiting');
   const [attempt, setAttempt] = useState(0);
   const latest = useRef({ left: null, right: null });
+  const imuReadings = useRef({ left: [], right: [] });
+  const lightSeen = useRef({ left: false, right: false });
   const timing = useRef({ startedAt: null, heldAt: null, invalidAt: null });
 
   useEffect(() => {
@@ -61,7 +64,14 @@ function LiftView({ side = 'left' }) {
 
   useEffect(() => ble.onSamples((foot, samples) => {
     const last = samples.findLast((sample) => sample.p);
+    const imu = samples.findLast((sample) => !sample.p);
     if (last) latest.current[foot] = { pressure: last.p, at: Date.now() };
+    if (imu) {
+      lightSeen.current[foot] = true;
+      latest.current[foot] = { sample: imu, at: Date.now() };
+      imuReadings.current[foot].push(imu);
+      imuReadings.current[foot] = imuReadings.current[foot].slice(-160);
+    }
   }), []);
 
   const running = lifted && count >= 3 && phase !== 'failed' && phase !== 'success';
@@ -80,10 +90,14 @@ function LiftView({ side = 'left' }) {
         isFreshFoot(snapshot[other], now) &&
         foot && now - foot.at <= 1200 &&
         support && now - support.at <= 1200;
-      const liftedNow = hasPackets &&
-        isWholeFootLifted(foot.pressure, getMyWalkBaseline(side));
+      const light = lightSeen.current[side] && lightSeen.current[other];
+      const neutral = getImuCalibration(side).neutralPitchDeg;
+      const currentPitch = light ? imuPitch(foot?.sample) : null;
+      const liftedNow = hasPackets && light && Number.isFinite(neutral) && Number.isFinite(currentPitch)
+        ? Math.abs(currentPitch - neutral) >= 5
+        : hasPackets && !light && isWholeFootLifted(foot.pressure, getMyWalkBaseline(side));
       const supportBaseline = getMyWalkBaseline(other);
-      const supportLoaded = hasPackets && supportBaseline &&
+      const supportLoaded = light ? hasPackets : hasPackets && supportBaseline &&
         support.pressure.reduce((sum, value) => sum + value, 0) >=
           supportBaseline.reduce((sum, value) => sum + value, 0) * 0.5;
       if (liftedNow && supportLoaded) {
@@ -92,7 +106,10 @@ function LiftView({ side = 'left' }) {
         setPhase('holding');
         const left = Math.max(0, HOLD_MS - (now - clock.heldAt));
         setRemaining(Math.ceil(left / 1000));
-        if (left === 0) setPhase('success');
+        if (left === 0) {
+          if (light) saveImuPose(side, 'lift', imuReadings.current[side]);
+          setPhase('success');
+        }
       } else if (clock.heldAt != null) {
         clock.invalidAt ??= now;
         if (now - clock.invalidAt >= INTERRUPT_MS) {
@@ -124,6 +141,7 @@ function LiftView({ side = 'left' }) {
   const retry = () => {
     timing.current = { startedAt: null, heldAt: null, invalidAt: null };
     latest.current = { left: null, right: null };
+    imuReadings.current = { left: [], right: [] };
     setRemaining(HOLD_SECONDS);
     setPhase('waiting');
     setLifted(false);

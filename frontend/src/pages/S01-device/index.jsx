@@ -190,6 +190,14 @@ function SensorDetails({ sensors, disconnected = false }) {
   );
 }
 
+function LightSensorDetails() {
+  return (
+    <div className={styles.noSensors}>
+      <p>라이트 버전은 확인할 수 없어요.</p>
+    </div>
+  );
+}
+
 function DeviceDashboard({ data, state, setScreenState }) {
   const navigate = useNavigate();
   const participant = useSyncExternalStore(subscribeParticipant, getParticipantContext);
@@ -234,6 +242,8 @@ function DeviceDashboard({ data, state, setScreenState }) {
             <div className={styles.sensorPanel}>
               {disconnected ? (
                 <SensorDetails disconnected />
+              ) : data.sensorStatusAvailable === false ? (
+                <LightSensorDetails />
               ) : (
                 <>
                   <SensorDetails sensors={data.sensorDetails} />

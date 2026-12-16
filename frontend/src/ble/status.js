@@ -1,6 +1,14 @@
 // 기기 상태 6바이트 해석 (설명서 "기기 상태와 진동 명령")
 //   0 배터리 %  1 충전 중  2 펌웨어  3 좌우(0=L, 1=R)  4 현재 패킷 형식  5 측정 범위 코드
-const RATE_HZ = { 0x01: 50, 0x02: 100, 0x04: 200 };
+const RATE_HZ = {
+  0x01: 50,
+  0x02: 100,
+  0x04: 200,
+  // 라이트(클립): 압력 없이 IMU만 보냅니다.
+  0x11: 50,
+  0x12: 100,
+  0x14: 200,
+};
 
 export function parseStatus(dv) {
   if (!dv || dv.byteLength < 6) return null;

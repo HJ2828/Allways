@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
 import { ble } from '../../ble/index.js';
 import { getMyWalkBaseline, isFreshFoot, matchesStandingPose } from '../../ble/myWalkMeasurement.js';
+import { getImuCalibration, imuPitch, imuRoll, saveImuPose } from '../../ble/imuCalibration.js';
 import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
@@ -75,6 +76,8 @@ function StandView({ initialStand }) {
   );
   const finishMotion = useRef(null);
   const latest = useRef({ left: null, right: null });
+  const imuSamples = useRef({ left: [], right: [] });
+  const lightSeen = useRef({ left: false, right: false });
   const stand = STANDS[order];
   const nextStand = STANDS[order + 1];
   const passed = passedCount > order;
@@ -93,6 +96,13 @@ function StandView({ initialStand }) {
   useEffect(() => ble.onSamples((side, samples) => {
     const last = samples.findLast((sample) => sample.p);
     if (last) latest.current[side] = { pressure: last.p, at: Date.now() };
+    const imu = samples.filter((sample) => !sample.p);
+    if (imu.length) {
+      lightSeen.current[side] = true;
+      latest.current[side] = { sample: imu.at(-1), at: Date.now() };
+      imuSamples.current[side].push(...imu);
+      imuSamples.current[side] = imuSamples.current[side].slice(-160);
+    }
   }), []);
 
   useEffect(() => {
@@ -101,18 +111,38 @@ function StandView({ initialStand }) {
     const check = () => {
       const now = Date.now();
       const snapshot = ble.getSnapshot();
+      const light = ['left', 'right'].every((side) =>
+        lightSeen.current[side] || (snapshot[side].info?.packetFmt ?? 0) >= 0x10,
+      );
       const valid = ['left', 'right'].every((side) => {
         const sample = latest.current[side];
-        return isFreshFoot(snapshot[side], now) && sample &&
-          now - sample.at <= 1200 &&
-          matchesStandingPose(stand.id, sample.pressure, getMyWalkBaseline(side));
+        if (!isFreshFoot(snapshot[side], now) || !sample || now - sample.at > 1200) return false;
+        if (light) {
+          const pitch = imuPitch(sample.sample);
+          const neutral = getImuCalibration(side).neutralPitchDeg ?? 0;
+          const delta = pitch - neutral;
+          if (stand.id === 'tiptoe') return delta >= 5;
+          if (stand.id === 'heel') return delta <= -5;
+          const roll = imuRoll(sample.sample);
+          const neutralRoll = getImuCalibration(side).neutralRollDeg ?? 0;
+          const targetRoll = getImuCalibration(side).outerRollDeg;
+          return Number.isFinite(roll) && Number.isFinite(targetRoll)
+            ? Math.abs(roll - neutralRoll) >= Math.max(2.5, Math.abs(targetRoll - neutralRoll) * 0.4)
+            : Math.abs(sample.sample?.acc?.[1] ?? 0) >= 0.05;
+        }
+        return matchesStandingPose(stand.id, sample.pressure, getMyWalkBaseline(side));
       });
       if (!valid) {
         heldAt = null;
         return;
       }
       heldAt ??= now;
-      if (now - heldAt >= CHECK_MS) setPassedCount(order + 1);
+      if (now - heldAt >= CHECK_MS) {
+        if (light) {
+          for (const side of ['left', 'right']) saveImuPose(side, stand.id, imuSamples.current[side]);
+        }
+        setPassedCount(order + 1);
+      }
     };
     const timer = setInterval(check, 100);
     return () => clearInterval(timer);

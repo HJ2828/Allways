@@ -26,13 +26,15 @@ export default function BleCheckPage() {
         <p className={styles.eyebrow}>개발 확인용</p>
         <h1>BLE 연결 확인</h1>
         <p className={styles.description}>
-          인솔을 선택하고 GATT 연결과 센서 데이터 수신을 확인합니다.
+          인솔 또는 라이트 클립을 선택하고 GATT 연결과 IMU 데이터 수신을
+          확인합니다.
         </p>
       </header>
 
       <section className={styles.notice}>
-        현재 제작한 인솔이 오른발용이면 오른발에서 <strong>INSOLE-R</strong>를
-        선택해 주세요.
+        스탠다드는 <strong>INSOLE-L/R</strong>, 라이트 버전은{' '}
+        <strong>CLIP-L/R</strong>를 선택해 주세요. 라이트 버전은 압력센서가
+        없고 IMU만 표시됩니다.
       </section>
 
       <section className={styles.list} aria-label="BLE 연결 상태">
@@ -68,6 +70,12 @@ export default function BleCheckPage() {
                 <div className={styles.packet}>
                   <h3>최신 센서값</h3>
                   <p>수신 시각: {new Date(foot.latestPacket.receivedAtMs).toISOString()}</p>
+                  <p>
+                    센서 구성:{' '}
+                    {foot.latestPacket.kind === 'clip'
+                      ? 'IMU만 있음 (라이트 버전)'
+                      : '압력 + IMU'}
+                  </p>
                   {foot.latestPacket.samples.map((sample, index) => (
                     <div className={styles.sample} key={`${foot.latestPacket.sequence}-${index}`}>
                       <strong>측정값 {index + 1}</strong>

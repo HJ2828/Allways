@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { getMyWalkPrepareChecks } from '../../api/index.js';
 import { ROUTES } from '../../app/routes.js';
@@ -6,6 +6,7 @@ import { ble, sensorHealth } from '../../ble/index.js';
 import {
   clearMyWalkBaseline, createStandingCapture, isFreshFoot, saveMyWalkBaseline,
 } from '../../ble/myWalkMeasurement.js';
+import { clearImuCalibration, saveImuNeutral } from '../../ble/imuCalibration.js';
 import photo from '../../assets/my-walk/prepare-standing.jpg';
 import checkIcon from '../../assets/icons/check-good.svg';
 import BottomActions from '../../components/BottomActions.jsx';
@@ -26,7 +27,10 @@ function PrepareView() {
   const navigate = useNavigate();
   const [checks, setChecks] = useState([]);
   const [ready, setReady] = useState({ left: false, right: false, sensor: false });
+  const [isLight, setIsLight] = useState(false);
   const [baseline, setBaseline] = useState(null);
+  const imuSamples = useRef({ left: [], right: [] });
+  const lightSeen = useRef({ left: false, right: false });
   const { revealClass } = useReveal([TITLE_MS, PHOTO_MS, CARD_MS]);
 
   useEffect(() => {
@@ -41,21 +45,35 @@ function PrepareView() {
 
   useEffect(() => {
     clearMyWalkBaseline();
+    clearImuCalibration();
     const capture = createStandingCapture();
-    const unsubscribe = ble.onSamples((side, samples) => capture.push(side, samples));
+    const unsubscribe = ble.onSamples((side, samples) => {
+      capture.push(side, samples);
+      for (const sample of samples) {
+        if (!sample.p) imuSamples.current[side].push(sample);
+        if (!sample.p) lightSeen.current[side] = true;
+      }
+      imuSamples.current[side] = imuSamples.current[side].slice(-120);
+    });
     const check = () => {
       const snapshot = ble.getSnapshot();
       const now = Date.now();
       const left = isFreshFoot(snapshot.left, now);
       const right = isFreshFoot(snapshot.right, now);
+      const light = ['left', 'right'].every((side) =>
+        lightSeen.current[side] || (snapshot[side].info?.packetFmt ?? 0) >= 0x10,
+      );
+      setIsLight(light);
       if (!left) capture.reset('left');
       if (!right) capture.reset('right');
       const good = left && right &&
         !sensorHealth.left.broken().some(Boolean) &&
         !sensorHealth.right.broken().some(Boolean);
       const nextBaseline = good ? capture.baseline(now) : null;
-      setReady({ left, right, sensor: Boolean(nextBaseline) });
-      setBaseline(nextBaseline);
+      const imuReady = light && left && right &&
+        imuSamples.current.left.length >= 12 && imuSamples.current.right.length >= 12;
+      setReady({ left, right, sensor: light ? imuReady : Boolean(nextBaseline) });
+      setBaseline(light ? null : nextBaseline);
     };
     check();
     const timer = setInterval(check, 200);
@@ -91,6 +109,7 @@ function PrepareView() {
         <ul className={styles.list}>
           {checks.map(({ id, label, resultText }) => {
             const done = ready[id];
+            const displayedResult = isLight && id === 'sensor' ? '측정하지 않음' : resultText;
             return (
               <li key={id} className={styles.row}>
                 <span className={styles.iconSlot}>
@@ -102,7 +121,7 @@ function PrepareView() {
                 </span>
                 <span className={styles.label}>{label}</span>
                 <span className={`${styles.result} ${done ? styles.on : ''}`}>
-                  {done ? resultText : ''}
+                  {done ? displayedResult : ''}
                 </span>
               </li>
             );
@@ -115,7 +134,11 @@ function PrepareView() {
           className={styles.next}
           disabled={!allChecked}
           onClick={() => {
-            if (saveMyWalkBaseline(baseline))
+            const snapshot = ble.getSnapshot();
+            const light = ['left', 'right'].every((side) =>
+              lightSeen.current[side] || (snapshot[side].info?.packetFmt ?? 0) >= 0x10,
+            );
+            if (light ? saveImuNeutral(imuSamples.current) : saveMyWalkBaseline(baseline))
               navigate(`${ROUTES.MY_WALK}?state=lift`);
           }}
         >

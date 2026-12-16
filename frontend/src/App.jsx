@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { RouterProvider } from 'react-router';
 import { getParticipantContext, subscribeParticipant } from './api/session.js';
+import { liveApiEnabled } from './api/transport.js';
 import { router } from './app/router.jsx';
 import { ROUTES } from './app/routes.js';
 import { isVisitorLocation } from './app/visitorRoutes.js';
@@ -27,6 +28,13 @@ function App() {
   const protectedDevRoute = [ROUTES.DEV_BLE, ROUTES.DEV_BLE_FRONT_CHECK].includes(
     location.pathname,
   );
+  // 로컬(mock) 모드에서는 개발 BLE 확인 화면을 바로 열고,
+  // 실제 API를 연결한 경우에만 시연자 로그인을 요구합니다.
+  const requiresDevAuth = protectedDevRoute && liveApiEnabled;
+  const devAuthSubtitle =
+    location.pathname === ROUTES.DEV_BLE
+      ? 'back bluetooth 확인'
+      : 'front bluetooth 확인';
   const restricted = visitor && !isVisitorLocation(location);
 
   useEffect(() => {
@@ -51,8 +59,9 @@ function App() {
   return (
     <SessionGate
       onVisitorStart={startVisitor}
-      onSignIn={protectedDevRoute ? undefined : openOnboarding}
-      requiresAuth={protectedDevRoute}
+      onSignIn={requiresDevAuth ? undefined : openOnboarding}
+      requiresAuth={requiresDevAuth}
+      authSubtitle={requiresDevAuth ? devAuthSubtitle : undefined}
     >
       <RouterProvider router={router} />
     </SessionGate>

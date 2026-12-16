@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { advanceHold } from './holdClock.js';
 import { createPartDetector } from '../../ble/gameInput.js';
+import { createPitchHoldDetector } from '../../ble/imu.js';
+import { getPitchHoldConfig } from '../../ble/imuCalibration.js';
 import { subscribeFootSamples } from '../../ble/subscribeFootSamples.js';
 import { deviceConnection } from '../../ble/connectionCheck.js';
 
@@ -67,23 +69,34 @@ export function useFootPartHold({
 
   useEffect(() => {
     if (!part) return undefined;
-    const detectors = { left: createPartDetector(part), right: createPartDetector(part) };
+    const detectors = { left: null, right: null };
     const sync = () => {
       const state = deviceConnection.getState();
       const sides = ['left', 'right'].filter((side) =>
-        state[side].status === 'connected' && state[side].latestPacket?.kind === 'standard',
+        state[side].status === 'connected' && state[side].latestPacket,
       );
-      const nextHolding = sides.length > 0 && sides.every((side) => detectors[side].active);
+      const nextHolding = sides.length > 0 && sides.every((side) => detectors[side]?.detector.active);
       setBleState((previous) => previous.part === part && previous.holding === nextHolding
         ? previous : { part, holding: nextHolding });
     };
     return subscribeFootSamples(
       (side, sample, atMs) => {
-        detectors[side].push(sample.pressure, atMs);
+        const isLight = sample.pressure == null;
+        const detector = detectors[side];
+        const expectedType = isLight ? 'imu' : 'pressure';
+        if (!detector || detector.type !== expectedType) {
+          detectors[side] = {
+            type: expectedType,
+            detector: isLight
+              ? createPitchHoldDetector(part, getPitchHoldConfig(side, part))
+              : createPartDetector(part),
+          };
+        }
+        detectors[side].detector.push(isLight ? sample : sample.pressure, atMs);
         sync();
       },
       (side) => {
-        detectors[side] = createPartDetector(part);
+        detectors[side] = null;
         sync();
       },
     );

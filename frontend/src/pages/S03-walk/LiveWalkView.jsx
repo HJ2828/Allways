@@ -20,18 +20,23 @@ export default function LiveWalkView() {
           footContact={{ left: feet.left.contact, right: feet.right.contact }}
           pressure={{ left: feet.left.levels, right: feet.right.levels }}
           sensorValues={{ left: feet.left.pressure, right: feet.right.pressure }}
+          imuOnly={feet.isLight}
           live
         />
       </section>
-      <hr className={styles.divider} />
-      <section aria-labelledby="live-pressure-title">
-        <h2 id="live-pressure-title">발에 실린 힘의 이동</h2>
-        <Card className={styles.pressure}>
-          <p>발을 디딜 때 힘이 이동하는 경로예요.</p>
-          <PressurePlayback liveFeet={feet} paused={paused} onTogglePause={() => setPaused((value) => !value)} />
-          <p>센서 3점 기반 근사값</p>
-        </Card>
-      </section>
+      {!feet.isLight && (
+        <>
+          <hr className={styles.divider} />
+          <section aria-labelledby="live-pressure-title">
+            <h2 id="live-pressure-title">발에 실린 힘의 이동</h2>
+            <Card className={styles.pressure}>
+              <p>발을 디딜 때 힘이 이동하는 경로예요.</p>
+              <PressurePlayback liveFeet={feet} paused={paused} onTogglePause={() => setPaused((value) => !value)} />
+              <p>센서 3점 기반 근사값</p>
+            </Card>
+          </section>
+        </>
+      )}
     </main>
   );
 }
