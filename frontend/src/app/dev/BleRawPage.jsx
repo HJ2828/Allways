@@ -14,8 +14,8 @@ import { useTestMode } from '../../hooks/useTestMode.js';
 import { testMode } from '../../ble/testMode.js';
 import styles from './BleRawPage.module.css';
 
-// 개발·시연자 확인용 페이지 (/dev/ble). 실제 서비스 화면이 아닙니다.
-// 인솔을 발마다 연결하고, 날짜별 원시 CSV를 내려받습니다. 원시 값은 서버로 보내지 않습니다.
+// 백 블루투스 개발·시연자 확인용 페이지 (/dev/ble). 실제 서비스 화면이 아닙니다.
+// 발마다 기기를 연결하고, 날짜별 원시 CSV를 내려받습니다. 원시 값은 서버로 보내지 않습니다.
 // [확인 필요] 아래 문구는 Figma에 없어서 임시로 썼습니다.
 const STATUS_TEXT = {
   idle: '아직 연결 전',
@@ -101,7 +101,7 @@ export default function BleRawPage() {
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.title}>인솔 연결 · 원시 CSV</h1>
+      <h1 className={styles.title}>백 블루투스 확인 · 원시 CSV</h1>
       <label className={styles.testMode}>
         <input
           type="checkbox"

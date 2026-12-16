@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
 import { ble } from '../../ble/index.js';
 import { isFreshFoot } from '../../ble/myWalkMeasurement.js';
+import { createImuStepDetector } from '../../ble/imu.js';
+import { getImuMotionConfig } from '../../ble/imuCalibration.js';
 import { createStepDetector } from '../../ble/steps.js';
 import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
@@ -25,6 +27,17 @@ const IEUMI_MS = 500;
 const PROGRESS_MS = 1100; // 진행 막대 · 안내 · 버튼. 이때부터 걸음을 셈
 const STEP_MOVE_MS = 500;
 
+function toImuSample(sample) {
+  return {
+    accelerometer: {
+      x: sample.acc[0], y: sample.acc[1], z: sample.acc[2],
+    },
+    gyroscope: {
+      x: sample.gyr[0], y: sample.gyr[1], z: sample.gyr[2],
+    },
+  };
+}
+
 function WalkView() {
   const navigate = useNavigate();
   const { revealClass, count } = useReveal([TITLE_MS, IEUMI_MS, PROGRESS_MS]);
@@ -36,8 +49,14 @@ function WalkView() {
   useEffect(() => {
     if (!counting) return undefined;
     let detectors = {
-      left: createStepDetector('left'),
-      right: createStepDetector('right'),
+      left: {
+        pressure: createStepDetector('left'),
+        imu: createImuStepDetector(getImuMotionConfig('left')),
+      },
+      right: {
+        pressure: createStepDetector('right'),
+        imu: createImuStepDetector(getImuMotionConfig('right')),
+      },
     };
     let receiving = false;
     const onSamples = (side, samples, lost) => {
@@ -46,15 +65,25 @@ function WalkView() {
       const bothFresh = isFreshFoot(snapshot.left, now) && isFreshFoot(snapshot.right, now);
       if (!bothFresh) {
         if (receiving) detectors = {
-          left: createStepDetector('left'),
-          right: createStepDetector('right'),
+          left: {
+            pressure: createStepDetector('left'),
+            imu: createImuStepDetector(getImuMotionConfig('left')),
+          },
+          right: {
+            pressure: createStepDetector('right'),
+            imu: createImuStepDetector(getImuMotionConfig('right')),
+          },
         };
         receiving = false;
         return;
       }
       receiving = true;
-      const countValid = detectors[side].push(samples, lost)
-        .filter((step) => step.isValid).length;
+      const light = samples.every((sample) => sample.p == null);
+      const countValid = light
+        ? samples.reduce((count, sample) =>
+          count + (detectors[side].imu.push(toImuSample(sample), sample.tsMs) === 'press' ? 1 : 0), 0)
+        : detectors[side].pressure.push(samples, lost)
+          .filter((step) => step.isValid).length;
       if (!countValid) return;
       setSteps((n) => Math.min(n + countValid, TOTAL_STEPS));
       setMoving(true);

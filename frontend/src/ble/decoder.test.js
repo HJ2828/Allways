@@ -143,3 +143,13 @@ test('기기 상태: 5A 00 32 00 02 01', () => {
   assert.equal(info.rangeCode, 1);
   assert.equal(parseStatus(view([0x5a, 0x00])), null);
 });
+
+test('라이트 기기 상태: 200Hz 형식 0x14', () => {
+  const info = parseStatus(view([0x57, 0x00, 0x01, 0x01, 0x14, 0x01]));
+  assert.equal(info.batteryPercent, 87);
+  assert.equal(info.charging, false);
+  assert.equal(info.firmwareCode, 0x01);
+  assert.equal(info.side, 'right');
+  assert.equal(info.packetFmt, 0x14);
+  assert.equal(info.sampleRateHz, 200);
+});

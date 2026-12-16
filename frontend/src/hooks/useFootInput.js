@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createWholeFootLiftDetector, createStepDetector } from '../ble/gameInput.js';
+import { createImuMotionDetector } from '../ble/imu.js';
+import { getImuMotionConfig } from '../ble/imuCalibration.js';
 import { subscribeFootSamples } from '../ble/subscribeFootSamples.js';
 
 // BLE 디딤/발 들기와 키보드 대체 입력을 같은 발 이벤트로 전달합니다.
@@ -18,16 +20,37 @@ export function useFootInput({
   useEffect(() => {
     if (!enabled) return undefined;
     const makeDetector = bleGesture === 'whole-foot-lift' ? createWholeFootLiftDetector : createStepDetector;
-    const detectors = { left: makeDetector(), right: makeDetector() };
+    const imuDetector = (side) => createImuMotionDetector({
+      ...getImuMotionConfig(side),
+      // 게임 측정 1단계는 걷기보다 작은 동작인 '발 들고 유지'를 잡아야 한다.
+      // pitch만 낮추고 roll-only 회전은 기존 판정에서 계속 제외한다.
+      ...(bleGesture === 'whole-foot-lift'
+        ? { liftStartDeg: 5, liftReleaseDeg: 2.5, confirmMs: 60 }
+        : {}),
+    });
+    const detectors = {
+      left: { pressure: makeDetector(), imu: imuDetector('left') },
+      right: { pressure: makeDetector(), imu: imuDetector('right') },
+    };
     return subscribeFootSamples(
       (side, sample, atMs) => {
-        const event = detectors[side].push(sample.pressure, atMs);
-        if (event === 'press') callbacks.current.onPress?.(side, { source: 'ble' });
-        if (event === 'release') callbacks.current.onRelease?.(side, { source: 'ble' });
+        const isLight = sample.pressure == null;
+        const event = isLight
+          ? detectors[side].imu.push(sample, atMs)
+          : detectors[side].pressure.push(sample.pressure, atMs);
+        const normalizedEvent = isLight && bleGesture === 'whole-foot-lift'
+          ? event === 'press' ? 'release' : event === 'release' ? 'press' : event
+          : event;
+        if (normalizedEvent === 'press') callbacks.current.onPress?.(side, { source: 'ble' });
+        if (normalizedEvent === 'release') callbacks.current.onRelease?.(side, { source: 'ble' });
       },
       (side) => {
-        if (detectors[side].active) callbacks.current.onRelease?.(side, { source: 'ble' });
-        detectors[side] = makeDetector();
+        if (detectors[side].pressure.active || detectors[side].imu.active)
+          callbacks.current.onRelease?.(side, { source: 'ble' });
+        detectors[side] = {
+          pressure: makeDetector(),
+          imu: imuDetector(side),
+        };
       },
     );
   }, [enabled, bleGesture]);

@@ -14,6 +14,21 @@ export function emptyFoot() {
   return { contact: false, pressure: { ...EMPTY }, levels: { ...EMPTY }, dot: null, trail: [], phase: '발이 들렸어요' };
 }
 
+export function nextImuFoot(previous, detector, sample, atMs) {
+  detector.push(sample, atMs);
+  const contact = detector.calibrated && detector.active;
+  return {
+    ...previous,
+    contact,
+    pressure: { ...EMPTY },
+    levels: { ...EMPTY },
+    dot: null,
+    trail: [],
+    phase: contact ? '발이 닿아 있어요' : '발이 올라가 있어요',
+    mode: 'light',
+  };
+}
+
 export function nextFoot(previous, sample, side, thresholds) {
   const raw = sample.pressure;
   if (!raw) return previous;
@@ -37,6 +52,7 @@ export function nextFoot(previous, sample, side, thresholds) {
     levels: Object.fromEntries(PARTS.map((part) => [part, pressureLevel(raw[part])])),
     dot,
     trail,
-    phase: strongest === 'heel' ? '뒤꿈치' : strongest === 'forefootOuter' ? '바깥쪽 앞발' : '안쪽 앞발',
+    phase: strongest === 'heel' ? '뒤꿈치에 닿아 있어요' : strongest === 'forefootOuter' ? '바깥쪽 앞발에 닿아 있어요' : '안쪽 앞발에 닿아 있어요',
+    mode: 'standard',
   };
 }

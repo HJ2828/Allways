@@ -15,6 +15,7 @@ export default function SessionGate({
   onVisitorStart,
   onSignIn,
   requiresAuth = false,
+  authSubtitle,
 }) {
   const participant = useSyncExternalStore(
     subscribeParticipant,
@@ -50,7 +51,7 @@ export default function SessionGate({
       <HeroGradient variant="morning-light">
         <AppBar title="시연자 로그인" />
         {requiresAuth && (
-          <p className={styles.authSubtitle}>front bluetooth 확인</p>
+          <p className={styles.authSubtitle}>{authSubtitle}</p>
         )}
         <main className={styles.content}>
           <form className={styles.form} onSubmit={submit} aria-busy={busy}>

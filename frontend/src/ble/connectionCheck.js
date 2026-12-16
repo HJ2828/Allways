@@ -14,6 +14,7 @@ const emptyFoot = () => ({
   lostPackets: 0,
   lastSequence: null,
   receiveRateHz: 0,
+  sampleRateHz: null,
   latestPacket: null,
   packetError: null,
   sensorStatus: ['normal', 'normal', 'normal'],
@@ -78,6 +79,7 @@ export function createConnectionCheck({ connection = ble } = {}) {
         latestPacket: connected ? previous.latestPacket : null,
         lastSequence: connected ? previous.lastSequence : null,
         receiveRateHz: connected ? previous.receiveRateHz : 0,
+        sampleRateHz: connected ? foot.info?.sampleRateHz ?? previous.sampleRateHz : null,
         sensorStatus: connected ? previous.sensorStatus : ['normal', 'normal', 'normal'],
         footState: connected ? previous.footState : null,
         error: foot.error,
@@ -107,6 +109,9 @@ export function createConnectionCheck({ connection = ble } = {}) {
       });
     }
     const pressure = adapted.at(-1).pressure;
+    // 라이트(클립)는 압력이 없으므로 압력 기반 접촉 판정을 표시하지 않습니다.
+    // IMU 기반 발 상태 판정은 화면 연동 단계에서 별도로 추가합니다.
+    if (!pressure) footState = null;
     const sensorStatus = pressure
       ? [pressure.forefootInner, pressure.forefootOuter, pressure.heel].map((value, index) =>
           value >= 4090 ? 'saturated' : sensorEvidence[side][index] >= 500 ? 'broken' : 'normal')

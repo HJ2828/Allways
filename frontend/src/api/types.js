@@ -145,6 +145,7 @@
  * @property {'both'|'both-off'} [indicator] 상단 인솔 아이콘 상태
  * @property {{batteryPercent:number|null,batteryTone:string,status:string,received:string,charging?:boolean}} [left] 왼발 깔창
  * @property {{batteryPercent:number|null,batteryTone:string,status:string,received:string,charging?:boolean}} [right] 오른발 깔창
+ * @property {boolean} [sensorStatusAvailable] 센서별 상태를 확인할 수 있는지
  * @property {string} [sensorSummary] 센서 상태 요약
  * @property {{left:string[],right:string[]}} [sensorDetails] 발별 앞발 안쪽·앞발 바깥쪽·뒤꿈치 상태
  * @property {string} [lastReceivedAt] 마지막 수신 시각
