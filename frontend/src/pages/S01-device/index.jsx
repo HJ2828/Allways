@@ -262,9 +262,9 @@ function DeviceDashboard({ data, state, setScreenState }) {
             <Link
               className={styles.detailRow}
               to={ROUTES.MY_WALK}
-              state={{ returnTo: ROUTES.DEVICE }}
+              state={{ returnTo: ROUTES.DEVICE, myWalkMode: 'check' }}
             >
-              <span>내 걸음 다시 만들기</span>
+              <span>내 걸음 확인하기</span>
               <Chevron />
             </Link>
             {/* Figma "S-01a 기기 상태 · 가족과 나누기 추가안" — S-10a로 이동 */}
