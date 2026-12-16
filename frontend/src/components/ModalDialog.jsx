@@ -8,6 +8,7 @@ import styles from './ModalDialog.module.css';
 // title: 질문 (24 SemiBold, 가운데)
 // description: 결과 안내 (17 굵게, 버건디, 가운데)
 // confirmLabel / onConfirm: 확인 동작 버튼 글자와 누를 때 할 일
+// confirmDisabled: 확인 동작 버튼을 비활성화
 // cancelLabel / onCancel: 취소 버튼. 바깥(어두운 곳)을 누르거나 Esc를 눌러도 onCancel
 // tone: 'destructive'(빨강, 기본) | 'primary'(버건디)
 // 처음 열리면 실수로 지우지 않도록 [취소]에 초점이 갑니다.
@@ -17,6 +18,7 @@ function ModalDialog({
   description,
   confirmLabel,
   onConfirm,
+  confirmDisabled = false,
   cancelLabel = '취소',
   onCancel,
   tone = 'destructive',
@@ -75,6 +77,7 @@ function ModalDialog({
           <Button
             variant={tone === 'primary' ? 'primary' : 'destructive'}
             className={styles.action}
+            disabled={confirmDisabled}
             onClick={onConfirm}
           >
             {confirmLabel}

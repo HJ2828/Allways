@@ -283,10 +283,12 @@ function DeviceDashboard({ data, state, setScreenState }) {
         title="내 기록을 모두 지울까요?"
         description={'기록과 평소 걸음 기준이\n모두 지워지고 되돌릴 수 없어요'}
         confirmLabel="지우기"
+        confirmDisabled
         onConfirm={() => {
           clearWalkRecords();
           setRecordsCleared(true);
           setDeleteOpen(false);
+          navigate(ROUTES.ONBOARDING);
         }}
         onCancel={() => setDeleteOpen(false)}
       />
