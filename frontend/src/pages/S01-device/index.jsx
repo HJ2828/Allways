@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   areWalkRecordsCleared,
   clearWalkRecords,
   getDeviceOverview,
 } from '../../api/index.js';
+import { getParticipantContext, subscribeParticipant } from '../../api/session.js';
 import { ONBOARDING_CONNECTION_STATE, ROUTES } from '../../app/routes.js';
 import AppBar from '../../components/AppBar.jsx';
 import Button from '../../components/Button.jsx';
@@ -191,6 +192,7 @@ function SensorDetails({ sensors, disconnected = false }) {
 
 function DeviceDashboard({ data, state, setScreenState }) {
   const navigate = useNavigate();
+  const participant = useSyncExternalStore(subscribeParticipant, getParticipantContext);
   const disconnected = data.kind === 'disconnected';
   const [expanded, setExpanded] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -251,12 +253,18 @@ function DeviceDashboard({ data, state, setScreenState }) {
 
         {!disconnected && (
           <div className={styles.settingsRows}>
+            {participant?.participantType !== 'visitor' && (
+              <Link className={styles.detailRow} to={ROUTES.CALIBRATION}>
+                <span>감도 보정하기</span>
+                <Chevron />
+              </Link>
+            )}
             <Link
               className={styles.detailRow}
               to={ROUTES.MY_WALK}
-              state={{ returnTo: ROUTES.DEVICE }}
+              state={{ returnTo: ROUTES.DEVICE, myWalkMode: 'check' }}
             >
-              <span>내 걸음 다시 만들기</span>
+              <span>내 걸음 확인하기</span>
               <Chevron />
             </Link>
             {/* Figma "S-01a 기기 상태 · 가족과 나누기 추가안" — S-10a로 이동 */}

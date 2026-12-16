@@ -13,6 +13,7 @@ import HeroGradient from '../../components/HeroGradient.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
 import InsoleMap from '../../components/InsoleMap.jsx';
 import { liveApiEnabled } from '../../api/transport.js';
+import IntroView from './IntroView.jsx';
 import LiveCalibration from './LiveCalibration.jsx';
 import LoadError from './LoadError.jsx';
 import styles from './SensitivityPage.module.css';
@@ -231,18 +232,7 @@ function SensitivityPage() {
             failed={saveFailed}
           />
         ) : (
-          <main className={styles.start}>
-            <div className={styles.startBody}>
-              <Ieumi motion="nod" size={230} />
-              <h1>보정하기</h1>
-              <p>센서의 세기를 보정해요</p>
-            </div>
-            <BottomActions>
-              <Button onClick={() => showState(result.data.calibration.saved)}>
-                시작하기
-              </Button>
-            </BottomActions>
-          </main>
+          <IntroView onStart={() => showState(result.data.calibration.saved)} />
         ))}
     </>
   );
