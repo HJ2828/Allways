@@ -46,6 +46,28 @@ def kst_ms(day: str, hms: str) -> int:
     return int(datetime.strptime(f'{day} {hms}', '%Y-%m-%d %H:%M:%S').replace(tzinfo=AD.KST).timestamp() * 1000)
 
 
+def norm_hms(text: str) -> str:
+    """HH:MM 또는 HH:MM:SS 를 HH:MM:SS 로 맞춥니다. 형식이 틀리면 SystemExit."""
+    parts = text.strip().split(':')
+    if len(parts) not in (2, 3) or not all(p.isdigit() for p in parts):
+        raise SystemExit(f'시각 형식이 틀렸습니다: {text!r} (HH:MM 또는 HH:MM:SS)')
+    h, m, sec = int(parts[0]), int(parts[1]), int(parts[2]) if len(parts) == 3 else 0
+    if not (0 <= h < 24 and 0 <= m < 60 and 0 <= sec < 60):
+        raise SystemExit(f'시각 범위가 틀렸습니다: {text!r}')
+    return f'{h:02d}:{m:02d}:{sec:02d}'
+
+
+def time_window(day: str, start: str | None = None, end: str | None = None) -> tuple[int, int, str | None]:
+    """분석 구간 (a, b, 표기). 한국 날짜 day 안에서 start~end(끝 초 포함). 둘 다 없으면 하루 전체이고 표기는 None."""
+    if start is None and end is None:
+        a = kst_ms(day, '00:00:00')
+        return a, a + 86400000 - 1, None
+    s, e = norm_hms(start or '00:00:00'), norm_hms(end or '23:59:59')
+    if s > e:
+        raise SystemExit(f'--start({s})가 --end({e})보다 늦습니다.')
+    return kst_ms(day, s), kst_ms(day, e) + 999, f'{s}~{e}'
+
+
 # ---------------------------------------------------------------- 보정
 def calibrate(src: Path, day: str, zero: tuple, one: tuple) -> ours.Calibration:
     """zero/one = (시작 HH:MM:SS, 끝 HH:MM:SS) 한국 시각. 끝 초는 그 초 끝까지 포함."""
@@ -134,20 +156,21 @@ def compose_messages(sides: dict, broken: dict, cal_warnings: list) -> tuple[lis
     return warnings, notes
 
 
-def analyze_day(src: Path, day: str, cal: ours.Calibration, models: Models) -> dict:
+def analyze_day(src: Path, day: str, cal: ours.Calibration, models: Models,
+                start: str | None = None, end: str | None = None) -> dict:
     """하루 CSV 전체(한국 날짜 day)를 분석해 업로드할 요약을 돌려줍니다.
     model_steps_*  = 모델(닿음 검출)의 유효 걸음 수 (방식과 무관한 모델 자체의 값)
     event_method_* = 발마다 모델 유효 걸음이 앱 규칙(app_rule_replay) 유효 걸음의 80% 미만이면 'rule'(앱 규칙), 아니면 'model'
     metrics        = 위에서 고른 방식의 유효 걸음으로 만든 지표 (stance·swing·stride 는 ms, cadence 는 걸음/분, heel_strike 는 0/1)
     walking_share  = 기록된 시간 중 모델이 평지 걷기로 본 시간의 비율 (두 발 합산)
     warnings = 서버로 보내는 사용자용 문장, notes = 로컬에만 남기는 기술 문장 (compose_messages).
-    걸음 수·지표는 닿음이 그날 한국 날짜 안에 있는 유효 걸음만 셉니다."""
-    a = kst_ms(day, '00:00:00')
-    b = a + 86400000 - 1
+    걸음 수·지표는 닿음이 분석 구간 안에 있는 유효 걸음만 셉니다.
+    start·end(한국 시각 HH:MM[:SS])를 주면 구간 밖 행은 모델·규칙 재생·지표·경고 계산에서 모두 뺍니다. 없으면 그날 하루 전체."""
+    a, b, window = time_window(day, start, end)
     df = AD.read_daily(src)
     df = df[(df.ts_ms >= a) & (df.ts_ms <= b)]
     if df.empty:
-        raise SystemExit(f'{src.name}: {day}(한국 날짜)에 해당하는 기록이 없습니다.')
+        raise SystemExit(f'{src.name}: {window or day}(한국 시각)에 해당하는 기록이 없습니다.')
     fr = AD.adapt(df, origin='foot', source_name=src.name)
     t0 = {'L': int(df[df.side == 'left'].ts_ms.min()) if (df.side == 'left').any() else 0,
           'R': int(df[df.side == 'right'].ts_ms.min()) if (df.side == 'right').any() else 0}
@@ -187,7 +210,7 @@ def analyze_day(src: Path, day: str, cal: ours.Calibration, models: Models) -> d
                 event_method_left=sides['L']['use'], event_method_right=sides['R']['use'],
                 walking_share=round(walk / total, 4) if total else None, warnings=warnings, notes=notes,
                 metrics=aggregate_metrics(rows), app_steps={s: sides[s]['app'] for s in sides},
-                model_names=models.names)
+                model_names=models.names, window=window, window_rows=len(df))
 
 
 # ---------------------------------------------------------------- 구간 한 개
