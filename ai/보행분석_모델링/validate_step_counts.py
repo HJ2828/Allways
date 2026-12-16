@@ -3,8 +3,9 @@
   (a) 앱 규칙   frontend/src/ble/steps.js 와 STEP_RULES 를 node 로 그대로 재생 (app_rule_replay.mjs). 날짜별 CSV 전체를 재생하고
                 닿음 시각이 구간 [시작, 끝] 안인 유효 걸음을 셉니다.
   (b) 모델      동작 인식(과제 A, RF) + 닿음 검출(과제 B, TCN). 구간 앞뒤 3초를 문맥으로 넣고 닿음이 구간 안인 걸음을 셉니다.
-                v3.1 규칙(gait_metrics.rule_contacts)도 같이 돌려, 발마다 모델의 유효 걸음이 v3.1 규칙의 80% 미만이면 그 발은 규칙을 씁니다
-                (ours_run.py 의 event_method 와 같은 기준, config.EVENT_DISAGREE_WARN).
+                event_method: 발마다 모델의 유효 걸음이 앱 규칙(a)의 유효 걸음의 80% 미만이면 그 발은 앱 규칙을 씁니다
+                (config.EVENT_DISAGREE_WARN = 0.20). v3.1 규칙(gait_metrics.rule_contacts)은 참고 열로만 같이 보여 줍니다.
+                ours_run.py 는 비교 대상이 v3.1 규칙이라 여기와 다릅니다 (ours_run.py·ours.py 는 고치지 않았음).
   걸음 수는 왼발+오른발 합입니다 (앱·서버의 걸음 수와 같은 정의). 모델 쪽 유효 걸음은 gait_metrics.compute_steps 의 valid
   (지지 0.2~2.0초, 주기 0.6~2.5초, 끊김·결측 없음)이고, 앱 규칙의 유효 범위(0.2~3초, 0.6~4.5초)와 다릅니다.
   착지 유형: 모델 쪽 'midfoot'(두 부위가 20 ms 안에 함께)과 빈 값은 '불명확'으로 묶습니다.
@@ -120,19 +121,27 @@ def seg_row(name: str, src: Path, day: str, t_from: str, t_to: str, real: int, a
             d['abs_on'] = d['t_on'] * 1000 + t0[side]
             d = d[(d['abs_on'] >= a) & (d['abs_on'] <= b)]
             per[(side, m)] = d
-    out = {}
+    out, V, sc = {}, {}, {}
     for side in ('L', 'R'):
-        nm, nr = int(per[(side, 'model')]['valid'].sum()), int(per[(side, 'rule')]['valid'].sum())
-        use = 'rule' if (nr > 0 and nm < (1 - C.EVENT_DISAGREE_WARN) * nr) else 'model'
-        out[side] = dict(model=nm, rule=nr, use=use)
-    V = {s: per[(s, out[s]['use'])] for s in ('L', 'R')}
-    V = {s: d[d['valid']] for s, d in V.items()}
-    cat = lambda d, k: int((d['strike_type'] == k).sum())          # noqa: E731
-    row['model'] = dict(per_side=out, valid=sum(len(d) for d in V.values()),
-                        model_valid=sum(o['model'] for o in out.values()), rule_valid=sum(o['rule'] for o in out.values()),
-                        heel=sum(cat(d, 'heel') for d in V.values()), fore=sum(cat(d, 'forefoot') for d in V.values()),
-                        unclear=sum(len(d) - cat(d, 'heel') - cat(d, 'forefoot') for d in V.values()),
-                        walk_pct=round(float(np.mean([x in ('flat_walk',) for d in V.values() for x in d['activity_pred']]) * 100), 0) if any(len(d) for d in V.values()) else None)
+        nm, nr, na = int(per[(side, 'model')]['valid'].sum()), int(per[(side, 'rule')]['valid'].sum()), row['app'][side]
+        # event_method: 모델 유효 걸음이 앱 규칙(app_rule_replay) 유효 걸음의 80% 미만이면 그 발은 앱 규칙. v3.1 규칙 수는 참고용
+        use = 'app' if (na > 0 and nm < (1 - C.EVENT_DISAGREE_WARN) * na) else 'model'
+        out[side] = dict(model=nm, app=na, v31=nr, use=use)
+        if use == 'model':
+            d = per[(side, 'model')]
+            d = d[d['valid']]
+            h, f = int((d['strike_type'] == 'heel').sum()), int((d['strike_type'] == 'forefoot').sum())
+            sc[side] = dict(n=len(d), heel=h, fore=f, unclear=len(d) - h - f, walk=[x == 'flat_walk' for x in d['activity_pred']])
+        else:
+            ap = [x for x in A if x['side'] == side]
+            h, f = sum(x['strikeType'] == 'heel' for x in ap), sum(x['strikeType'] == 'forefoot' for x in ap)
+            sc[side] = dict(n=len(ap), heel=h, fore=f, unclear=len(ap) - h - f, walk=[])
+    walk = [w for d in sc.values() for w in d['walk']]
+    row['model'] = dict(per_side=out, valid=sum(d['n'] for d in sc.values()),
+                        model_valid=sum(o['model'] for o in out.values()), v31_valid=sum(o['v31'] for o in out.values()),
+                        heel=sum(d['heel'] for d in sc.values()), fore=sum(d['fore'] for d in sc.values()),
+                        unclear=sum(d['unclear'] for d in sc.values()),
+                        walk_pct=round(float(np.mean(walk) * 100), 0) if walk else None)
     return row
 
 
@@ -140,7 +149,7 @@ def seg_row(name: str, src: Path, day: str, t_from: str, t_to: str, real: int, a
 def show(rows: list[dict], title: str, no_model: bool):
     print(f'\n## {title}')
     h = '| 시험 | 구간 | 직접 | 앱 규칙(유효) | 오차 | '
-    h += '' if no_model else '모델(유효) | 오차 | 쓴 방식 L/R | 모델/규칙(v3.1) | '
+    h += '' if no_model else '모델(유효) | 오차 | 쓴 방식 L/R | 모델/v3.1(참고) | '
     h += '' if no_model else '오른발만 앱/모델/v3.1 | 왼발만 앱/모델/v3.1 | '
     h += '앱 착지 뒤/앞/불 | ' + ('' if no_model else '모델 착지 뒤/앞/불 | ') + 'M1 0근처(L/R %) |'
     print(h)
@@ -152,10 +161,10 @@ def show(rows: list[dict], title: str, no_model: bool):
             m = r['model']
             ps = m['per_side']
             line += (f"{m['valid']} | {m['valid'] - r['real']:+d} | {ps['L']['use']}/{ps['R']['use']} | "
-                     f"{m['model_valid']}/{m['rule_valid']} | ")
+                     f"{m['model_valid']}/{m['v31_valid']} | ")
         if not no_model:
             ps = r['model']['per_side']
-            line += (f"{a['R']}/{ps['R']['model']}/{ps['R']['rule']} | {a['L']}/{ps['L']['model']}/{ps['L']['rule']} | ")
+            line += (f"{a['R']}/{ps['R']['model']}/{ps['R']['v31']} | {a['L']}/{ps['L']['model']}/{ps['L']['v31']} | ")
         line += f"{a['heel']}/{a['fore']}/{a['unclear']} | "
         if not no_model:
             m = r['model']
