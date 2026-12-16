@@ -8,12 +8,11 @@
 - 새 환경변수·새 패키지 없음 (`requirements.txt` 그대로).
 - 서버는 원격에서 `postgres` 소유자로 접속하므로(런타임 전용 역할 `allways_api` 없음) 새 테이블 권한 작업이 필요 없습니다.
 
-## 0. 먼저 (이 PC에 없는 도구)
-```powershell
-winget install Amazon.AWSCLI                # 새 터미널에서 aws --version
-# lightsailctl 플러그인: AWS 문서 "Install the Lightsail Control plugin"
-aws configure                               # 접속 키는 내 PC에만. 채팅·커밋에 쓰지 않음
-```
+## 0. 먼저 (도구와 리전)
+- **리전**: Lightsail 컨테이너 서비스 `allways-api`는 **시드니(`ap-southeast-2`)** 에 있습니다. Lightsail 명령에는 `--region ap-southeast-2`를 씁니다. Supabase는 서울이고 별개입니다(`ap-northeast-2`는 Lightsail 명령에 쓰지 않음).
+- **AWS CLI**: 2026-12-14에 설치돼 있습니다(`C:\Program Files\Amazon\AWSCLIV2\aws.exe`, 2.43.7 확인). 새 터미널에서 `aws --version`이 안 나오면 터미널을 다시 열거나 전체 경로로 부릅니다(2026-12-16 Claude 터미널은 세션 시작 전 PATH라 `where aws`가 실패했고, 전체 경로는 정상이었음). 설치는 다시 하지 않습니다.
+- **`lightsailctl` 플러그인**: **없음**(2026-12-16 확인, 설치하지 않음). `push-container-image`에 필요합니다. 설치 방법(AWS 문서 "Install the Lightsail Control plugin") — Windows는 AWS 문서의 안내에 따라 `lightsailctl.exe`를 내려받아 PATH가 잡힌 폴더에 두고, 새 터미널에서 `lightsailctl --version`으로 확인합니다 **[확인 필요: 내려받는 주소와 폴더는 설치 때 AWS 문서에서 다시 확인]**.
+- **접속 키**: `aws configure`는 내가 직접 합니다(키는 채팅·커밋에 쓰지 않음). Claude는 실행하지 않습니다.
 
 ## 1. 병합된 main에서 이미지 만들기 (저장소 맨 위 폴더)
 배포는 병합된 main에서 합니다. 작업 브랜치에서 올리면 병합 전 코드가 배포됩니다.
@@ -26,7 +25,7 @@ docker run --rm -p 8000:8000 allways-api:ai-analysis      # 다른 터미널에�
 
 ## 2. 올리고 배포
 ```powershell
-aws lightsail push-container-image --service-name allways-api --label api --image allways-api:ai-analysis --region ap-northeast-2
+aws lightsail push-container-image --service-name allways-api --label api --image allways-api:ai-analysis --region ap-southeast-2
 ```
 출력되는 `:allways-api.api.N` 이름을 메모합니다. 콘솔(Lightsail > allways-api > Deployments > Modify your deployment)에서 컨테이너 `api`의 **이미지만 새 이름으로 바꾸고**, 환경변수·포트(8000)·헬스 체크(`/health`)는 이전 배포 그대로 둔 채 Save and deploy 합니다. 환경변수 값은 화면에 이미 들어 있으므로 다시 입력하지 않습니다.
 
