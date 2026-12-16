@@ -36,7 +36,7 @@ export const router = createBrowserRouter([
       { path: ROUTES.FAMILY, element: <FamilyPage /> },
       { path: ROUTES.OUTING, element: <OutingPage /> },
       { path: ROUTES.DEV_COMPONENTS, element: <DevComponentsPage /> },
-      { path: ROUTES.DEV_BLE, element: <BleCheckPage /> },
+      { path: ROUTES.DEV_BLE_FRONT_CHECK, element: <BleCheckPage /> },
       // 없는 주소는 첫 화면으로 보냅니다.
       { path: '*', element: <Navigate to={ROUTES.WALK} replace /> },
     ],
