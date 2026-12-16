@@ -8,7 +8,7 @@ export const drumMock = {
   durationMs: 60000,
   countdownMs: 3000,
   approachMs: 2000,
-  hitWindowMs: 280,
+  hitWindowMs: 500,
   tempoChangeMs: 20000,
   tempoStep: 5,
   songs: [

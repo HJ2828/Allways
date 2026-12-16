@@ -83,7 +83,8 @@ export function sampleRun(game, state) {
 
 // 번갈아 디딜 때만 페달 1번. 같은 발을 또 디디면 그대로
 export function addPedal(run, side) {
-  if (side === run.lastFoot) return run;
+  const expected = run.lastFoot === 'left' ? 'right' : 'left';
+  if (side !== expected) return run;
   return {
     ...run,
     pedals: run.pedals + 1,

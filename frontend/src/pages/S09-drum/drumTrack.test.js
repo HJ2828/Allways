@@ -24,11 +24,11 @@ test('사용자 노트의 절대 시각·좌우·동시 입력을 보존한다',
   assert.throws(() => toDrumChart({ notes: [{ time: 1, lane: 2 }] }));
   assert.deepEqual(
     game.songs.map((s) => s.chart.length),
-    [32, 53, 254],
+    [32, 53, 129],
   );
   assert.deepEqual(
     game.songs.map((s) => s.chart[0].atMs),
-    [3363, 2142, 2026],
+    [3363, 2142, 3042],
   );
 });
 

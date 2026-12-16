@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFootInput } from '../../hooks/useFootInput.js';
-import { createMeasurement, measure, getBeat } from './preparationMachine.js';
+import { createMeasurement, measure, getBeat, measurementInputType } from './preparationMachine.js';
 import { playBeatCue } from './beatCue.js';
 
 export function usePreparation(step, onSuccess) {
@@ -27,8 +27,9 @@ export function usePreparation(step, onSuccess) {
     setMeasurement((s) => measure(s, { type, side }, performance.now()));
   useFootInput({
     enabled: measurement.status === 'active',
-    onPress: (side) => send('press', side),
-    onRelease: (side) => send('release', side),
+    bleGesture: step === 1 ? 'whole-foot-lift' : 'step',
+    onPress: (side, input) => send(measurementInputType(step, 'press', input?.source), side),
+    onRelease: (side, input) => send(measurementInputType(step, 'release', input?.source), side),
     onReset: () => send('reset'),
   });
   useEffect(() => {

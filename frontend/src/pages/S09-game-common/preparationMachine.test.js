@@ -1,10 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMeasurement, measure, getBeat } from './preparationMachine.js';
+import { createMeasurement, measure, getBeat, measurementInputType } from './preparationMachine.js';
 
 const press = (s, side, at) => measure(s, { type: 'press', side }, at);
 const release = (s, side, at) => measure(s, { type: 'release', side }, at);
 const tick = (s, at) => measure(s, { type: 'tick' }, at);
+
+test('BLE 측정 2는 발을 들고 다시 디딜 때 1회로 센다', () => {
+  let s = createMeasurement(2);
+  s = measure(s, { type: measurementInputType(2, 'release', 'ble'), side: 'right' }, 100);
+  assert.equal(s.count, 0);
+  s = measure(s, { type: measurementInputType(2, 'press', 'ble'), side: 'right' }, 300);
+  assert.equal(s.count, 1);
+  assert.equal(measurementInputType(3, 'press', 'ble'), 'press');
+  assert.equal(measurementInputType(2, 'release', 'keyboard'), 'release');
+});
 
 test('양발을 연속 3초 유지해야 통과한다', () => {
   let s = press(createMeasurement(1), 'left', 100);

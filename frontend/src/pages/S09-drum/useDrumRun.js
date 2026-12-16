@@ -23,10 +23,9 @@ export function useDrumRun(game, song, initial, suspended = false) {
   }, []);
   const clock = useRef(0);
   const press = (side) => {
-    if (suspended || document.hidden || !document.hasFocus()) return;
+    if (suspended || document.hidden) return;
     const now = performance.now();
-    const extra =
-      document.hidden || !document.hasFocus() ? 0 : now - clock.current;
+    const extra = document.hidden ? 0 : now - clock.current;
     clock.current = now;
     setRun((previous) =>
       previous?.phase === 'playing'
@@ -59,7 +58,6 @@ export function useDrumRun(game, song, initial, suspended = false) {
       clock.current = performance.now();
       if (
         !document.hidden &&
-        document.hasFocus() &&
         latest.current?.phase === 'playing'
       ) {
         track.current?.play(latest.current.elapsedMs);
@@ -74,7 +72,7 @@ export function useDrumRun(game, song, initial, suspended = false) {
       const now = performance.now();
       const delta = now - clock.current;
       clock.current = now;
-      if (document.hidden || !document.hasFocus()) return;
+      if (document.hidden) return;
       setRun((previous) => {
         if (previous.phase === 'countdown') {
           const elapsed = Math.min(

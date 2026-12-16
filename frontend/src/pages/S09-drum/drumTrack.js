@@ -43,12 +43,15 @@ export async function prepareDrumTrack(url) {
   if (!context) throw new Error('이 브라우저에서는 노래를 재생할 수 없어요.');
   await context.resume();
   if (!buffers.has(url)) {
-    const pending = fetch(url, { signal: AbortSignal.timeout(15000) })
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    const pending = fetch(url, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error('음원 요청 실패');
         return response.arrayBuffer();
       })
-      .then((data) => context.decodeAudioData(data));
+      .then((data) => context.decodeAudioData(data))
+      .finally(() => clearTimeout(timeout));
     buffers.set(url, pending);
   }
   try {
