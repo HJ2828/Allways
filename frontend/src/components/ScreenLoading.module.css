@@ -1,0 +1,43 @@
+.screen {
+  display: grid;
+  place-items: center;
+  min-height: calc(
+    100dvh - var(--app-bar-height) - var(--bottom-actions-offset, 0px)
+  );
+  padding: var(--spacing-xl);
+}
+
+.status {
+  display: grid;
+  justify-items: center;
+  gap: var(--spacing-md);
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+}
+
+.status p {
+  margin: 0;
+}
+
+.spinner {
+  width: var(--spacing-2xl);
+  aspect-ratio: 1;
+  border: var(--spacing-2xs) solid var(--color-border-strong);
+  border-top-color: var(--color-bg-brand);
+  border-radius: var(--radius-pill);
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

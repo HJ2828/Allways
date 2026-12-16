@@ -9,6 +9,7 @@ import AppBar from '../../components/AppBar.jsx';
 import HeroGradient from '../../components/HeroGradient.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
 import ScrollToTop from '../../components/ScrollToTop.jsx';
+import ScreenLoading from '../../components/ScreenLoading.jsx';
 import ieumiShadow from '../../assets/jiwonmarch-design/s08/ieumi-shadow.svg';
 import sunsetGlow from '../../assets/jiwonmarch-design/s08/sunset-glow.svg';
 import sunsetHills from '../../assets/jiwonmarch-design/s08/sunset-hills.svg';
@@ -71,9 +72,9 @@ function SummaryContent() {
         <AppBar title="오늘의 AI리포트" />
 
         {status === 'loading' && (
-          <main className={styles.message} aria-live="polite">
+          <ScreenLoading>
             오늘의 걸음을 정리하고 있어요.
-          </main>
+          </ScreenLoading>
         )}
 
         {status === 'error' && (
