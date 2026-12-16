@@ -12,7 +12,8 @@
 
 로그인: Supabase Auth 이메일·비밀번호. getpass로 받아 화면에 보이지 않고, 토큰·비밀번호는 출력도 저장도 하지 않습니다.
   Supabase 주소와 공개 키는 환경변수 SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (backend/.env의 같은 이름 두 줄만 읽는 --env-file도 가능).
-client_run_id = UUIDv5(가명, 날짜, CSV 해시, 모델 A·B 버전) 라서, 같은 입력을 다시 올리면 서버가 '이미 있음'(duplicate)으로 답합니다.
+--start/--end: 분석 구간(한국 시각). 구간 밖 행은 모델·규칙·지표에서 모두 뺍니다. 없으면 하루 전체.
+client_run_id = UUIDv5(가명, 날짜, CSV 해시, 모델 A·B 버전[, 분석 구간]) 라서, 같은 입력을 다시 올리면 서버가 '이미 있음'(duplicate)으로 답합니다.
 """
 from __future__ import annotations
 
@@ -47,27 +48,30 @@ def csv_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def run_id(pseudonym: str, day: str, sha: str, model_a: str, model_b: str) -> UUID:
-    return uuid5(RUN_NAMESPACE, '|'.join((pseudonym, day, sha, model_a, model_b)))
+def run_id(pseudonym: str, day: str, sha: str, model_a: str, model_b: str, window: str | None = None) -> UUID:
+    """window(분석 구간 'HH:MM:SS~HH:MM:SS')가 있으면 ID에 섞습니다. 없으면 예전과 같은 값입니다."""
+    parts = (pseudonym, day, sha, model_a, model_b) + ((window,) if window else ())
+    return uuid5(RUN_NAMESPACE, '|'.join(parts))
 
 
-def build_payload(csv: Path, day: str, pseudonym: str, zero, one) -> tuple[dict, list]:
+def build_payload(csv: Path, day: str, pseudonym: str, zero, one, start=None, end=None) -> tuple[dict, list]:
     """모델을 돌려 (업로드 본문, 로컬 메모)를 만듭니다. 본문에는 원시값도 기술 문장도 없습니다."""
     import validate_step_counts as V
     cal = V.calibrate(csv, day, tuple(zero), tuple(one))
     models = V.Models()
-    r = V.analyze_day(csv, day, cal, models)
+    r = V.analyze_day(csv, day, cal, models, start, end)
     sha = csv_sha256(csv)
     a_name, b_name = (n.split('(')[-1].rstrip(')') for n in r['model_names'])
     body = dict(
-        client_run_id=str(run_id(pseudonym, day, sha, a_name, b_name)), local_date=day, source_csv_sha256=sha,
+        client_run_id=str(run_id(pseudonym, day, sha, a_name, b_name, r['window'])), local_date=day, source_csv_sha256=sha,
         model_a_version=a_name, model_b_version=b_name,
         event_method_left=r['event_method_left'], event_method_right=r['event_method_right'],
         model_steps_left=r['model_steps_left'], model_steps_right=r['model_steps_right'],
         walking_share=r['walking_share'], warnings=r['warnings'],
         analyzed_at=datetime.now(timezone.utc).isoformat(timespec='seconds'), metrics=r['metrics'])
     assert set(body) == ALLOWED_KEYS and len(body['metrics']) <= 15      # 보내는 모양이 약속과 같은지 마지막 확인
-    return body, r['notes']
+    memo = [f"분석 구간: {r['window'] or '하루 전체'} (구간 안 행 {r['window_rows']:,}개)"] + list(r['notes'])
+    return body, memo
 
 
 # ---------------------------------------------------------------- 로그인·전송 (토큰은 변수에만 두고 출력하지 않음)
@@ -128,6 +132,8 @@ def main(argv=None):
     p.add_argument('--api-base', help='서버 주소 (https://…)')
     p.add_argument('--zero', nargs=2, required=True, metavar=('시작', '끝'), help='발 든 구간 (한국 시각 HH:MM:SS)')
     p.add_argument('--one', nargs=2, required=True, metavar=('시작', '끝'), help='두 발로 선 구간 (한국 시각 HH:MM:SS)')
+    p.add_argument('--start', help='분석 시작 한국 시각 HH:MM 또는 HH:MM:SS (없으면 하루 처음부터). 시험 모드 구간은 이 옵션으로 뺍니다')
+    p.add_argument('--end', help='분석 끝 한국 시각 HH:MM 또는 HH:MM:SS (없으면 하루 끝까지)')
     p.add_argument('--env-file', type=Path)
     p.add_argument('--report', type=Path, help='로컬 메모(기술 문장)를 이 파일에도 저장. 서버로는 보내지 않음')
     p.add_argument('--dry-run', action='store_true', help='올리지 않고 보낼 JSON만 보여 줌')
@@ -136,7 +142,7 @@ def main(argv=None):
         raise SystemExit('--api-base가 필요합니다 (또는 --dry-run).')
     if a.env_file:
         read_env_file(a.env_file)
-    body, notes = build_payload(a.csv, a.date, a.pseudonym, a.zero, a.one)
+    body, notes = build_payload(a.csv, a.date, a.pseudonym, a.zero, a.one, a.start, a.end)
     if a.dry_run:
         print(json.dumps(body, ensure_ascii=False, indent=2))
         print('\n(--dry-run: 올리지 않았습니다. rule_steps_left/right는 올릴 때 서버가 채웁니다.)')
