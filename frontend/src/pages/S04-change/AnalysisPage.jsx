@@ -48,8 +48,36 @@ function DateHeader({ dates = [], onOpen }) {
   );
 }
 
+function AnalysisStepRows({ before, after }) {
+  const days = [before, after].filter((day) => day.aiAnalysis);
+  if (days.length === 0) return null;
+
+  return (
+    <ul className={styles.aiSteps} aria-label="날짜별 AI 분석 걸음">
+      {days.map(({ date, name, aiAnalysis: { left, right, warnings } }) => (
+        <li key={date}>
+          <time dateTime={date}>{name}</time>
+          <p className={styles.aiStepCount}>
+            AI 분석 걸음 왼발 {left.steps.toLocaleString('ko-KR')} · 오른발{' '}
+            {right.steps.toLocaleString('ko-KR')}
+          </p>
+          {left.method === 'rule' && (
+            <p>왼발 · 이 발은 센서 상태 때문에 규칙으로 계산했어요</p>
+          )}
+          {right.method === 'rule' && (
+            <p>오른발 · 이 발은 센서 상태 때문에 규칙으로 계산했어요</p>
+          )}
+          {warnings.map((warning, index) => (
+            <p key={index}>{warning}</p>
+          ))}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function AnalysisContent({ data, onOpen, summary }) {
-  const { before, after, difference, headlines, aiAnalysis } = data;
+  const { before, after, difference, headlines } = data;
   const textLines = liveApiEnabled
     ? summary === undefined
       ? []
@@ -107,17 +135,12 @@ export function AnalysisContent({ data, onOpen, summary }) {
             </div>
           ))}
         </div>
+        <AnalysisStepRows before={before} after={after} />
         <ActivityComparison
           before={before}
           after={after}
           isMock={!liveApiEnabled}
         />
-        {aiAnalysis && (
-          <p>
-            AI 분석: 모델 {aiAnalysis.modelSteps}걸음 / 규칙{' '}
-            {aiAnalysis.ruleSteps}걸음
-          </p>
-        )}
       </Card>
       <Card className={styles.card}>
         <h3>
@@ -281,6 +304,7 @@ export default function AnalysisPage() {
                 onOpen={openSheet}
               />
             )}
+            {result.data && <AnalysisStepRows {...result.data} />}
             {(result.days.length < 2 || result.data?.comparable === false) && (
               <EmptyView
                 data={liveApiEnabled ? null : { requiredSteps: 40 }}

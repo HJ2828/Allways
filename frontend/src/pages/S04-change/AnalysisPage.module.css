@@ -156,6 +156,40 @@
   line-height: var(--font-title-line);
 }
 
+.aiSteps {
+  display: grid;
+  gap: var(--spacing-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aiSteps li {
+  display: grid;
+  gap: var(--spacing-2xs);
+  padding-top: var(--spacing-sm);
+  border-top: 1px solid var(--color-border-default);
+}
+
+.aiSteps time {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption-size);
+  line-height: var(--font-caption-line);
+  font-weight: var(--font-weight-semibold);
+}
+
+.aiSteps li > p {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.aiSteps .aiStepCount {
+  color: var(--color-text-primary);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+}
+
 .activity {
   margin-top: var(--spacing-xs);
 }
