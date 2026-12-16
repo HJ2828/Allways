@@ -4,7 +4,7 @@ import { createConnection } from './connection.js';
 import { DATA_UUID, STATUS_UUID } from './uuids.js';
 
 // 가짜 Web Bluetooth: 실제 기기 없이 연결·끊김·재연결 흐름만 확인합니다.
-function fakeInsole({ failReconnect = false } = {}) {
+function fakeInsole({ failReconnect = false, statusSide = 0 } = {}) {
   const listeners = {};
   const chars = {};
   const makeChar = (uuid, value) => {
@@ -21,7 +21,7 @@ function fakeInsole({ failReconnect = false } = {}) {
     });
   };
   const status = new DataView(
-    Uint8Array.from([0x5a, 0, 0x32, 0, 0x02, 1]).buffer,
+    Uint8Array.from([0x5a, 0, 0x32, statusSide, 0x02, 1]).buffer,
   );
   makeChar(DATA_UUID);
   makeChar(STATUS_UUID, status);
@@ -92,6 +92,13 @@ test('연결 → 패킷 수신 → 상태·유실 반영', async () => {
     ['left', 2],
   ]);
   assert.equal(ble.getSnapshot().left.lostSamples, 4);
+  assert.equal(ble.getSnapshot().left.lastPacketHex.startsWith('02 04 00'), true);
+});
+
+test('기기 상태의 실제 좌우가 선택한 발과 다르면 연결하지 않는다', async () => {
+  const ble = make(fakeInsole({ statusSide: 1 }));
+  assert.equal(await ble.connectFoot('left'), false);
+  assert.equal(ble.getSnapshot().left.status, 'disconnected');
 });
 
 test('끊기면 재연결을 딱 한 번 시도하고, 성공하면 다시 연결됨(중복 수신 없음)', async () => {

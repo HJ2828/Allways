@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { getMyWalkPrepareChecks } from '../../api/index.js';
 import { ROUTES } from '../../app/routes.js';
+import { ble, sensorHealth } from '../../ble/index.js';
+import {
+  clearMyWalkBaseline, createStandingCapture, isFreshFoot, saveMyWalkBaseline,
+} from '../../ble/myWalkMeasurement.js';
 import photo from '../../assets/my-walk/prepare-standing.jpg';
 import checkIcon from '../../assets/icons/check-good.svg';
 import BottomActions from '../../components/BottomActions.jsx';
@@ -13,19 +17,16 @@ import styles from './PrepareView.module.css';
 
 // 1단계 준비 (state=prepare, Figma 프로토타입 "S-12-1 준비")
 // 단계 막대는 바로 보이고, 제목 → 사진 → 확인 카드가 차례로 나타납니다.
-// 카드가 나타나면 항목마다 체크 표시와 결과가 하나씩 뜨고, 셋 다 뜨면 [다음]이 켜집니다.
-// 실제 연결·센서 확인은 이번 범위가 아니라서 시간이 지나면 정상으로 보여 줍니다.
+// 연결과 센서 수신이 확인되면, 양발로 가만히 서 있는 값의 중앙값을 측정합니다.
 
 const TITLE_MS = 300;
 const PHOTO_MS = 900;
 const CARD_MS = 1500;
-const FIRST_CHECK_MS = 2300; // 첫 항목 체크
-const CHECK_GAP_MS = 800; // 항목 사이 간격
-
 function PrepareView() {
   const navigate = useNavigate();
   const [checks, setChecks] = useState([]);
-  const [checked, setChecked] = useState(0); // 체크 표시가 뜬 항목 수
+  const [ready, setReady] = useState({ left: false, right: false, sensor: false });
+  const [baseline, setBaseline] = useState(null);
   const { revealClass } = useReveal([TITLE_MS, PHOTO_MS, CARD_MS]);
 
   useEffect(() => {
@@ -38,15 +39,33 @@ function PrepareView() {
     };
   }, []);
 
-  // 항목마다 체크 표시를 하나씩
   useEffect(() => {
-    if (checks.length === 0 || checked >= checks.length) return undefined;
-    const wait = checked === 0 ? FIRST_CHECK_MS : CHECK_GAP_MS;
-    const timer = setTimeout(() => setChecked((n) => n + 1), wait);
-    return () => clearTimeout(timer);
-  }, [checks.length, checked]);
+    clearMyWalkBaseline();
+    const capture = createStandingCapture();
+    const unsubscribe = ble.onSamples((side, samples) => capture.push(side, samples));
+    const check = () => {
+      const snapshot = ble.getSnapshot();
+      const now = Date.now();
+      const left = isFreshFoot(snapshot.left, now);
+      const right = isFreshFoot(snapshot.right, now);
+      if (!left) capture.reset('left');
+      if (!right) capture.reset('right');
+      const good = left && right &&
+        !sensorHealth.left.broken().some(Boolean) &&
+        !sensorHealth.right.broken().some(Boolean);
+      const nextBaseline = good ? capture.baseline(now) : null;
+      setReady({ left, right, sensor: Boolean(nextBaseline) });
+      setBaseline(nextBaseline);
+    };
+    check();
+    const timer = setInterval(check, 200);
+    return () => {
+      clearInterval(timer);
+      unsubscribe();
+    };
+  }, []);
 
-  const allChecked = checks.length > 0 && checked >= checks.length;
+  const allChecked = checks.length > 0 && ready.left && ready.right && ready.sensor;
 
   return (
     <main className={styles.screen}>
@@ -70,8 +89,8 @@ function PrepareView() {
 
       <Card className={`${styles.card} ${revealClass(3)}`}>
         <ul className={styles.list}>
-          {checks.map(({ id, label, resultText }, index) => {
-            const done = index < checked;
+          {checks.map(({ id, label, resultText }) => {
+            const done = ready[id];
             return (
               <li key={id} className={styles.row}>
                 <span className={styles.iconSlot}>
@@ -95,7 +114,10 @@ function PrepareView() {
         <Button
           className={styles.next}
           disabled={!allChecked}
-          onClick={() => navigate(`${ROUTES.MY_WALK}?state=lift`)}
+          onClick={() => {
+            if (saveMyWalkBaseline(baseline))
+              navigate(`${ROUTES.MY_WALK}?state=lift`);
+          }}
         >
           다음
         </Button>

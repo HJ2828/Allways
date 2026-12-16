@@ -36,6 +36,19 @@
   gap: 0;
 }
 
+.footHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.chargingIcon {
+  width: 23px;
+  height: 23px;
+  flex: 0 0 auto;
+}
+
 .footLabel {
   margin: 0;
   font-size: var(--font-label-size);
@@ -269,6 +282,11 @@
 .sensorMarker.sensor-saturated {
   color: var(--color-text-warning);
   background: var(--color-bg-warning-subtle);
+}
+
+.sensor-missing {
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-subtle);
 }
 
 .sensorMap {

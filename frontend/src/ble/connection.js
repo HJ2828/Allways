@@ -1,7 +1,7 @@
 import { RECONNECT_TIMEOUT_MS } from './config.js';
 import { createPacketDecoder } from './decoder.js';
 import { parseStatus } from './status.js';
-import { DATA_UUID, DEVICE_NAME, SERVICE_UUID, STATUS_UUID } from './uuids.js';
+import { DATA_UUID, DEVICE_NAME, DEVICE_NAMES, SERVICE_UUID, STATUS_UUID } from './uuids.js';
 
 // 발 한쪽의 연결 상태. 화면에는 이 값을 그대로 보여 줍니다.
 //   idle 아직 연결 안 함 / connecting 연결 중 / connected 연결됨 / reconnecting 재연결 중 / disconnected 끊김
@@ -19,6 +19,7 @@ const emptyFoot = () => ({
   lostSamples: 0,
   packets: 0,
   lastPacketAt: null,
+  lastPacketHex: null,
   error: null,
 });
 
@@ -63,6 +64,11 @@ export function createConnection({
         packets: foot.packets + 1,
         lostSamples: foot.lostSamples + lost,
         lastPacketAt: Date.now(),
+        lastPacketHex: Array.from(new Uint8Array(
+          event.target.value.buffer,
+          event.target.value.byteOffset,
+          event.target.value.byteLength,
+        )).map((byte) => byte.toString(16).padStart(2, '0').toUpperCase()).join(' '),
       });
       if (samples.length)
         for (const fn of sampleListeners) fn(side, samples, lost);
@@ -92,12 +98,15 @@ export function createConnection({
     data.addEventListener('characteristicvaluechanged', link.onData);
     status.addEventListener('characteristicvaluechanged', link.onStatus);
     await data.startNotifications();
+    let first = null;
     try {
-      const first = parseStatus(await status.readValue());
-      if (first) setFoot(side, { info: first });
+      first = parseStatus(await status.readValue());
     } catch {
       // 상태 읽기는 실패해도 걸음 데이터 수신에는 영향이 없습니다.
     }
+    if (first?.side && first.side !== side)
+      throw new Error('선택한 인솔의 좌우 정보가 다릅니다.');
+    if (first) setFoot(side, { info: first });
     await status.startNotifications();
   }
 
@@ -158,7 +167,7 @@ export function createConnection({
     let link = null;
     try {
       const device = await getBluetooth().requestDevice({
-        filters: [{ name: DEVICE_NAME[side] }],
+        filters: DEVICE_NAMES[side].map((name) => ({ name })),
         optionalServices: [SERVICE_UUID],
       });
       links[side]?.device.removeEventListener?.(

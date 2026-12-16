@@ -138,10 +138,11 @@ function WalkPage() {
   const [, setSearchParams] = useSearchParams();
   const [{ status, data }, reload] = useWalkData();
 
-  const failed =
+  const failed = requested !== 'live' && (
     status === 'error' ||
     requested === 'error' ||
-    (requested === 'analyzing' && data && !data.analysis);
+    (requested === 'analyzing' && data && !data.analysis)
+  );
   // 모르는 state 값이면 기본 상태로 보여줍니다.
   const { gradient, View, props } =
     data && !data.today && requested !== 'live'
@@ -158,7 +159,7 @@ function WalkPage() {
     <HeroGradient variant={failed ? 'morning-light' : gradient}>
       <AppBar title={View === LiveWalkView ? '실시간 걸음' : '오늘의 걸음'} />
       {failed && <ErrorView onRetry={retry} />}
-      {!failed && data && (
+      {!failed && (data || requested === 'live') && (
         <View
           key={View === RecordedHomeView ? entryKey : undefined}
           data={data}

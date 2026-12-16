@@ -8,11 +8,12 @@
 
 | 파일                                                                | 하는 일                                                                                 |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `uuids.js`                                                          | 서비스·특성 UUID, 기기 이름 (INSOLE-L / INSOLE-R)                                       |
+| `uuids.js`                                                          | 서비스·특성 UUID, 인솔·클립 기기 이름                                                  |
 | `config.js`                                                         | 저항값, 압력 단계 수, 재연결 대기, 보관 기간 등 설정                                    |
 | `decoder.js`                                                        | 설명서의 `makeDecoder`·`toG` (그대로) + `createPacketDecoder` (`tsMs`·`seq`·`fmt` 추가) |
 | `status.js`                                                         | 기기 상태 6바이트 해석                                                                  |
 | `connection.js`                                                     | 발마다 연결, 끊김 감지, 자동 재연결 1회, 연결 상태 구독                                 |
+| `connectionCheck.js`                                                | 단일 연결의 상태·샘플을 기기·실시간 걸음·게임 화면 형식으로 변환                       |
 | `liveBuffer.js`                                                     | 메모리에는 최근 10초만                                                                  |
 | `recorder.js` · `store.js` · `csv.js` · `dates.js` · `recording.js` | 서울 날짜별 IndexedDB 저장, CSV 만들기, 7일 지난 날짜 삭제                              |
 | `pressure.js` · `liveDevice.js`                                     | G_max, 0~5 단계, 직전 걸음, 기기 화면 데이터 만들기                                     |

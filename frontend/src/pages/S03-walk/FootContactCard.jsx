@@ -8,10 +8,18 @@ const FEET = [
   { side: 'right', label: '오른발' },
 ];
 
+function sensorSpotStyle(value) {
+  const strength = Math.min(1, Math.max(0, (value ?? 0) / 4095));
+  return {
+    background: `radial-gradient(circle, color-mix(in srgb, var(--color-pressure-1) ${(100 - strength * 100).toFixed(1)}%, var(--color-pressure-5)) 0%, transparent 72%)`,
+    transform: `translate(-50%, -50%) scale(${(0.8 + strength * 0.6).toFixed(2)})`,
+  };
+}
+
 // 지금 발이 닿는 모습 (Figma "지금 발이 닿는 모습 · 시연")
 // footContact: { left, right } 발이 땅에 닿아 있으면 true
 // 닿은 발: 초록 바탕 원 + 서 있는 깔창, 들린 발: 회색 바탕 원 + 닿지 않은 깔창
-function FootContactCard({ footContact, live = false }) {
+function FootContactCard({ footContact, pressure, sensorValues, live = false }) {
   const [feetRef, inView] = useInView(0.5, '0px 0px -150px 0px');
   return (
     <Card className={live ? `${styles.card} ${styles.live}` : styles.card}>
@@ -31,11 +39,17 @@ function FootContactCard({ footContact, live = false }) {
                       : styles.circle
                   }
                 />
-                <InsoleC4
-                  side={side}
-                  state={touching ? 'standing' : 'none'}
-                  className={styles.insole}
-                />
+                <InsoleC4 side={side} state={live ? 'none' : touching ? 'standing' : 'none'} className={styles.insole} />
+                {live && touching && pressure?.[side] && (
+                  <span className={`${styles.sensorOverlay} ${side === 'right' ? styles.rightOverlay : ''}`} aria-hidden="true">
+                    {['forefootInner', 'forefootOuter', 'heel'].map((part) => (
+                      pressure[side][part] > 0 && (
+                        <span key={part} className={`${styles.sensorSpot} ${styles[part]}`}
+                          style={sensorSpotStyle(sensorValues?.[side]?.[part])} />
+                      )
+                    ))}
+                  </span>
+                )}
               </div>
               <p className={styles.name}>{label}</p>
               <p

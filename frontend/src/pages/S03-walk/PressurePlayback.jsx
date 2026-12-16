@@ -58,7 +58,8 @@ function footAt(side, time, overview, { frames, stanceMs }) {
   };
 }
 
-export default function PressurePlayback({ initialTimeMs = 0 }) {
+export default function PressurePlayback({ initialTimeMs = 0, liveFeet, paused, onTogglePause }) {
+  const isLive = Boolean(liveFeet);
   const [demo, setDemo] = useState(null);
   const [failed, setFailed] = useState(false);
   const [mode, setMode] = useState(() =>
@@ -70,6 +71,7 @@ export default function PressurePlayback({ initialTimeMs = 0 }) {
   const sliderId = useId();
 
   useEffect(() => {
+    if (isLive) return;
     let active = true;
     getPressureDemo()
       .then((data) => {
@@ -85,10 +87,10 @@ export default function PressurePlayback({ initialTimeMs = 0 }) {
       active = false;
       media.removeEventListener('change', update);
     };
-  }, []);
+  }, [isLive]);
 
   useEffect(() => {
-    if (!demo || mode !== 'play') return;
+    if (isLive || !demo || mode !== 'play') return;
     let previous = performance.now();
     const resetClock = () => {
       previous = performance.now();
@@ -104,23 +106,23 @@ export default function PressurePlayback({ initialTimeMs = 0 }) {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', resetClock);
     };
-  }, [demo, mode]);
+  }, [demo, mode, isLive]);
 
-  if (!demo)
+  if (!demo && !liveFeet)
     return (
       <p role="status">
         {failed ? '시연을 불러오지 못했어요.' : '시연을 준비하고 있어요.'}
       </p>
     );
-  const overview = mode === 'overview';
-  const left = footAt('left', time, overview, demo);
-  const right = footAt(
+  const overview = !liveFeet && mode === 'overview';
+  const left = liveFeet?.left ?? footAt('left', time, overview, demo);
+  const right = liveFeet?.right ?? footAt(
     'right',
     (time + demo.cycleMs / 2) % demo.cycleMs,
     overview,
     demo,
   );
-  const elapsed = (time / 1000).toFixed(1) + ' / ' + demo.cycleMs / 1000 + '초';
+  const elapsed = liveFeet ? '실시간' : (time / 1000).toFixed(1) + ' / ' + demo.cycleMs / 1000 + '초';
   return (
     <div className={styles.panel}>
       <div className={styles.board}>
@@ -130,7 +132,7 @@ export default function PressurePlayback({ initialTimeMs = 0 }) {
         </div>
         <div className={styles.maps}>
           <InsoleMap
-            pressure={{ left: left.pressure, right: right.pressure }}
+            pressure={{ left: liveFeet ? left.levels : left.pressure, right: liveFeet ? right.levels : right.pressure }}
             showLabels={false}
             legend={false}
           />
@@ -138,7 +140,7 @@ export default function PressurePlayback({ initialTimeMs = 0 }) {
             {[left, right].map((foot, i) => (
               <svg key={i} viewBox="0 0 82 132">
                 <polyline
-                  points={foot.trail}
+                  points={Array.isArray(foot.trail) ? foot.trail.map((point) => point.join(',')).join(' ') : foot.trail}
                   fill="none"
                   strokeWidth="1.8"
                   strokeLinejoin="round"
@@ -173,21 +175,24 @@ export default function PressurePlayback({ initialTimeMs = 0 }) {
           id={sliderId}
           type="range"
           min={0}
-          max={demo.cycleMs}
+          max={demo?.cycleMs ?? 5000}
           step={10}
-          value={Math.round(time / 10) * 10}
+          value={liveFeet ? (paused ? 0 : 5000) : Math.round(time / 10) * 10}
+          disabled={Boolean(liveFeet)}
           aria-valuetext={overview ? '전체 경로' : elapsed}
           onChange={(event) => {
-            setMode('pause');
-            setTime(event.target.valueAsNumber);
+            if (!liveFeet) {
+              setMode('pause');
+              setTime(event.target.valueAsNumber);
+            }
           }}
         />
       </div>
       <Button
         size="medium"
-        onClick={() => setMode(mode === 'play' ? 'pause' : 'play')}
+        onClick={() => liveFeet ? onTogglePause() : setMode(mode === 'play' ? 'pause' : 'play')}
       >
-        {mode === 'play' ? '일시 정지' : '재생'}
+        {liveFeet ? (paused ? '재생' : '일시 정지') : mode === 'play' ? '일시 정지' : '재생'}
       </Button>
     </div>
   );

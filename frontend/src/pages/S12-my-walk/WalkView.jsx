@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
+import { ble } from '../../ble/index.js';
+import { isFreshFoot } from '../../ble/myWalkMeasurement.js';
+import { createStepDetector } from '../../ble/steps.js';
 import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
@@ -11,40 +14,56 @@ import styles from './WalkView.module.css';
 
 // 4단계 걷기 (state=walk, Figma 하이파이 UI "S-12-4 걷기")
 // 들어오면 단계 막대 4번째 칸이 차오르고, 제목 → 이음이(걷는 중) → 진행 막대·안내·버튼이 차례로 나타납니다.
-// 실제 인솔 대신 키보드 ← / → 를 한 번 누를 때마다 한 걸음으로 셉니다. (누르고 있어도 한 번만)
-// 이음이는 키를 누를 때만 걷고(한 번에 0.5초), 누르지 않으면 그 자리에서 멈춰 있습니다.
+// 실제 BLE 판정기의 유효 걸음을 양발 합계 40걸음까지 셉니다.
+// 이음이는 유효 걸음이 들어올 때만 걷습니다.
 // 40걸음(기준선, 기능명세서 REQ-05.1)을 채우면 이음이가 정면으로 서서 윙크하고(하이파이 "07 윙크하기"),
 // 제목은 "잘했어요!"로 바뀌고, [내 걸음 완성]이 켜집니다.
 
 const TOTAL_STEPS = 40;
-const STEP_KEYS = ['ArrowLeft', 'ArrowRight'];
 const TITLE_MS = 50; // 막대가 차오르기 시작할 때 같이
 const IEUMI_MS = 500;
 const PROGRESS_MS = 1100; // 진행 막대 · 안내 · 버튼. 이때부터 걸음을 셈
-const STEP_MOVE_MS = 500; // 키 한 번에 이음이가 걷는 시간 (걷는 영상 2초에 여러 걸음)
+const STEP_MOVE_MS = 500;
 
 function WalkView() {
   const navigate = useNavigate();
   const { revealClass, count } = useReveal([TITLE_MS, IEUMI_MS, PROGRESS_MS]);
   const [steps, setSteps] = useState(0);
-  const [moving, setMoving] = useState(false); // 키를 눌러 이음이가 걷는 중
+  const [moving, setMoving] = useState(false);
   const stopTimer = useRef(null);
   const counting = count >= 3;
 
   useEffect(() => {
     if (!counting) return undefined;
-    const onKey = (event) => {
-      if (event.repeat || !STEP_KEYS.includes(event.key)) return;
-      event.preventDefault();
-      setSteps((n) => Math.min(n + 1, TOTAL_STEPS));
-      // 누를 때마다 0.5초 더 걷고, 더 누르지 않으면 멈춤
+    let detectors = {
+      left: createStepDetector('left'),
+      right: createStepDetector('right'),
+    };
+    let receiving = false;
+    const onSamples = (side, samples, lost) => {
+      const snapshot = ble.getSnapshot();
+      const now = Date.now();
+      const bothFresh = isFreshFoot(snapshot.left, now) && isFreshFoot(snapshot.right, now);
+      if (!bothFresh) {
+        if (receiving) detectors = {
+          left: createStepDetector('left'),
+          right: createStepDetector('right'),
+        };
+        receiving = false;
+        return;
+      }
+      receiving = true;
+      const countValid = detectors[side].push(samples, lost)
+        .filter((step) => step.isValid).length;
+      if (!countValid) return;
+      setSteps((n) => Math.min(n + countValid, TOTAL_STEPS));
       setMoving(true);
       clearTimeout(stopTimer.current);
       stopTimer.current = setTimeout(() => setMoving(false), STEP_MOVE_MS);
     };
-    window.addEventListener('keydown', onKey);
+    const unsubscribe = ble.onSamples(onSamples);
     return () => {
-      window.removeEventListener('keydown', onKey);
+      unsubscribe();
       clearTimeout(stopTimer.current);
     };
   }, [counting]);

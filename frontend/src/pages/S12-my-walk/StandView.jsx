@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
+import { ble } from '../../ble/index.js';
+import { getMyWalkBaseline, isFreshFoot, matchesStandingPose } from '../../ble/myWalkMeasurement.js';
 import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import Card from '../../components/Card.jsx';
@@ -11,7 +13,7 @@ import { useReveal } from './useReveal.js';
 import styles from './StandView.module.css';
 
 // S-12-3 두 발 서기. 같은 화면에서 까치발 → 뒤꿈치 → 바깥쪽 순서로 확인합니다.
-// 실제 눌림 확인은 이번 범위가 아니라서 3초가 지나면 통과로 보여 줍니다.
+// 양발의 실제 압력 분포가 현재 자세에 3초 연속 맞을 때 통과합니다.
 
 const STANDS = [
   {
@@ -72,6 +74,7 @@ function StandView({ initialStand }) {
     () => window.matchMedia(REDUCED_MOTION).matches,
   );
   const finishMotion = useRef(null);
+  const latest = useRef({ left: null, right: null });
   const stand = STANDS[order];
   const nextStand = STANDS[order + 1];
   const passed = passedCount > order;
@@ -87,11 +90,33 @@ function StandView({ initialStand }) {
     return () => preference.removeEventListener('change', sync);
   }, []);
 
+  useEffect(() => ble.onSamples((side, samples) => {
+    const last = samples.findLast((sample) => sample.p);
+    if (last) latest.current[side] = { pressure: last.p, at: Date.now() };
+  }), []);
+
   useEffect(() => {
     if (!checking || passed) return undefined;
-    const timer = setTimeout(() => setPassedCount(order + 1), CHECK_MS);
-    return () => clearTimeout(timer);
-  }, [checking, order, passed]);
+    let heldAt = null;
+    const check = () => {
+      const now = Date.now();
+      const snapshot = ble.getSnapshot();
+      const valid = ['left', 'right'].every((side) => {
+        const sample = latest.current[side];
+        return isFreshFoot(snapshot[side], now) && sample &&
+          now - sample.at <= 1200 &&
+          matchesStandingPose(stand.id, sample.pressure, getMyWalkBaseline(side));
+      });
+      if (!valid) {
+        heldAt = null;
+        return;
+      }
+      heldAt ??= now;
+      if (now - heldAt >= CHECK_MS) setPassedCount(order + 1);
+    };
+    const timer = setInterval(check, 100);
+    return () => clearInterval(timer);
+  }, [checking, order, passed, stand.id]);
 
   useEffect(() => {
     if (!passed || isLastStand) return undefined;

@@ -22,6 +22,9 @@ function App() {
   );
   const location = useSyncExternalStore(router.subscribe, getLocation);
   const visitor = participant?.participantType === 'visitor';
+  const protectedDevRoute = [ROUTES.DEV_BLE, ROUTES.DEV_BLE_FRONT_CHECK].includes(
+    location.pathname,
+  );
   const restricted = visitor && !isVisitorLocation(location);
 
   useEffect(() => {
@@ -44,7 +47,10 @@ function App() {
   }
 
   return (
-    <SessionGate onVisitorStart={startVisitor}>
+    <SessionGate
+      onVisitorStart={startVisitor}
+      requiresAuth={protectedDevRoute}
+    >
       <RouterProvider router={router} />
     </SessionGate>
   );

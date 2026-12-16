@@ -6,6 +6,13 @@ export const RULES = Object.freeze({
   beatTolerance: 200,
 });
 
+// Keyboard release was the prototype's completion signal. A real foot lands
+// after it lifts, so swap BLE step-2 events before entering the same machine.
+export function measurementInputType(step, type, source) {
+  if (step !== 2 || source !== 'ble') return type;
+  return type === 'press' ? 'release' : 'press';
+}
+
 // 원 표시, 소리, 키 입력이 모두 같은 시간/크기 기준을 사용합니다.
 export function getBeat(elapsed) {
   const phase = Math.max(0, elapsed) % RULES.beatPeriod;

@@ -106,13 +106,13 @@ function DrumSession({ game }) {
     ) ?? game.songs[0];
   // 실행 중인 곡을 별도 상태로 유지하여 한 번 더/곡 변경에도 판정 BPM이 정확하게 바뀝니다.
   const [activeSong, setActiveSong] = useState(song);
+  const [loading, setLoading] = useState(false);
   const [run, setRun, press, prepareTrack] = useDrumRun(
     game,
     activeSong,
     initial,
-    Boolean(resumeOffer),
+    Boolean(resumeOffer) || loading,
   );
-  const [loading, setLoading] = useState(false);
   const [audioError, setAudioError] = useState('');
   const phase = run?.phase ?? 'song-select';
   const songId = run?.songId;
@@ -141,15 +141,19 @@ function DrumSession({ game }) {
     if (!available || available.locked) return;
     setLoading(true);
     setAudioError('');
+    const next = createRun(game, available);
+    setSongs(currentSongs);
+    setActiveSong(available);
+    setRun(next);
     try {
       const prepared = await prepareTrack(available);
-      setSongs(currentSongs);
       setActiveSong(prepared);
-      const next = createRun(game, prepared);
       saveDrumRun(next);
       setGameResumePath(ROUTES.GAME_DRUM);
-      setRun(next);
     } catch (error) {
+      setRun(null);
+      saveDrumRun(null);
+      clearGameResumePath();
       setAudioError(error.message);
     } finally {
       setLoading(false);

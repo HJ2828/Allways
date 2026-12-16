@@ -9,3 +9,8 @@ export const DEVICE_NAME = Object.freeze({
   left: 'INSOLE-L',
   right: 'INSOLE-R',
 });
+
+export const DEVICE_NAMES = Object.freeze({
+  left: Object.freeze(['INSOLE-L', 'CLIP-L']),
+  right: Object.freeze(['INSOLE-R', 'CLIP-R']),
+});

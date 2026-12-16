@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ROUTES } from '../../app/routes.js';
+import { ble } from '../../ble/index.js';
+import { getMyWalkBaseline, isFreshFoot, isWholeFootLifted } from '../../ble/myWalkMeasurement.js';
 import BottomActions from '../../components/BottomActions.jsx';
 import Button from '../../components/Button.jsx';
 import Ieumi from '../../components/Ieumi.jsx';
@@ -12,11 +14,9 @@ import styles from './LiftView.module.css';
 // 2단계 발 들기 (Figma 하이파이 UI "S-12-2 발 들기" 두 장: 왼발 → 오른발)
 // side="left"  (state=lift)      : 들어오면 단계 막대 2번째 칸이 차오르고, 동시에 제목이 떠오릅니다.
 // side="right" (state=lift-right): 막대는 이미 차 있고, 제목부터 떠오릅니다.
-// 이음이가 발을 들어 올리고 든 채로 멈추면 3초 타이머가 돌아갑니다.
-// 3 → 2 → 1 이 지나면 이음이가 발을 내리고(들어 올리기 영상을 거꾸로), 다음 단계 버튼이 켜집니다.
+// 이음이가 발을 든 뒤 실제 인솔 값이 서 있기 기준보다 낮아진 채 3초 유지되어야 통과합니다.
 // 이음이 그림은 하이파이 UI 그대로: 마주 보고 따라 하도록 왼발 화면에 "오른발 들어 올리기",
 // 오른발 화면에 "왼발 들어 올리기"를 씁니다.
-// 실제 발 들기 감지는 이번 범위가 아니라서 시간이 지나면 다음으로 넘어갈 수 있게 합니다.
 
 const SIDES = {
   left: {
@@ -34,6 +34,9 @@ const SIDES = {
 };
 
 const HOLD_SECONDS = 3;
+const HOLD_MS = HOLD_SECONDS * 1000;
+const ACQUIRE_MS = 3000;
+const INTERRUPT_MS = 250;
 const TITLE_MS = 50; // 막대가 차오르기 시작할 때 같이
 const IEUMI_MS = 500;
 const TIMER_MS = 1100; // 타이머 · "초 남았어요" · 다음 버튼
@@ -46,22 +49,86 @@ function LiftView({ side = 'left' }) {
   const { revealClass, count } = useReveal([TITLE_MS, IEUMI_MS, TIMER_MS]);
   const [lifted, setLifted] = useState(false); // 이음이가 발을 다 들었는지
   const [remaining, setRemaining] = useState(HOLD_SECONDS);
+  const [phase, setPhase] = useState('waiting');
+  const [attempt, setAttempt] = useState(0);
+  const latest = useRef({ left: null, right: null });
+  const timing = useRef({ startedAt: null, heldAt: null, invalidAt: null });
 
   useEffect(() => {
     const timer = setTimeout(() => setLifted(true), LIFT_FALLBACK_MS);
     return () => clearTimeout(timer);
-  }, []);
+  }, [attempt]);
 
-  const running = lifted && count >= 3;
+  useEffect(() => ble.onSamples((foot, samples) => {
+    const last = samples.findLast((sample) => sample.p);
+    if (last) latest.current[foot] = { pressure: last.p, at: Date.now() };
+  }), []);
 
-  // 1초마다 숫자 하나씩
+  const running = lifted && count >= 3 && phase !== 'failed' && phase !== 'success';
+
   useEffect(() => {
-    if (!running || remaining <= 0) return undefined;
-    const timer = setTimeout(() => setRemaining((n) => n - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [running, remaining]);
+    if (!running) return undefined;
+    const tick = () => {
+      const now = Date.now();
+      const clock = timing.current;
+      clock.startedAt ??= now;
+      const snapshot = ble.getSnapshot();
+      const other = side === 'left' ? 'right' : 'left';
+      const foot = latest.current[side];
+      const support = latest.current[other];
+      const hasPackets = isFreshFoot(snapshot[side], now) &&
+        isFreshFoot(snapshot[other], now) &&
+        foot && now - foot.at <= 1200 &&
+        support && now - support.at <= 1200;
+      const liftedNow = hasPackets &&
+        isWholeFootLifted(foot.pressure, getMyWalkBaseline(side));
+      const supportBaseline = getMyWalkBaseline(other);
+      const supportLoaded = hasPackets && supportBaseline &&
+        support.pressure.reduce((sum, value) => sum + value, 0) >=
+          supportBaseline.reduce((sum, value) => sum + value, 0) * 0.5;
+      if (liftedNow && supportLoaded) {
+        clock.invalidAt = null;
+        clock.heldAt ??= now;
+        setPhase('holding');
+        const left = Math.max(0, HOLD_MS - (now - clock.heldAt));
+        setRemaining(Math.ceil(left / 1000));
+        if (left === 0) setPhase('success');
+      } else if (clock.heldAt != null) {
+        clock.invalidAt ??= now;
+        if (now - clock.invalidAt >= INTERRUPT_MS) {
+          clock.heldAt = null;
+          if (now - clock.startedAt >= ACQUIRE_MS) {
+            setRemaining(0);
+            setPhase('failed');
+          } else {
+            setRemaining(Math.ceil((ACQUIRE_MS - (now - clock.startedAt)) / 1000));
+            setPhase('acquiring');
+          }
+        }
+      } else if (now - clock.startedAt >= ACQUIRE_MS) {
+        setRemaining(0);
+        setPhase('failed');
+      } else {
+        setRemaining(Math.ceil((ACQUIRE_MS - (now - clock.startedAt)) / 1000));
+        setPhase('acquiring');
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 100);
+    return () => clearInterval(timer);
+  }, [running, side]);
 
-  const done = remaining <= 0;
+  const done = phase === 'success';
+  const failed = phase === 'failed';
+
+  const retry = () => {
+    timing.current = { startedAt: null, heldAt: null, invalidAt: null };
+    latest.current = { left: null, right: null };
+    setRemaining(HOLD_SECONDS);
+    setPhase('waiting');
+    setLifted(false);
+    setAttempt((value) => value + 1);
+  };
 
   return (
     <main className={styles.screen}>
@@ -74,6 +141,7 @@ function LiftView({ side = 'left' }) {
       <div className={`${styles.character} ${revealClass(2)}`}>
         {/* 발을 들어 올리고 든 채로 멈춤 → 3초가 지나면 거꾸로 재생해 발을 내림 */}
         <Ieumi
+          key={attempt}
           motion={motion}
           size={250}
           loop={false}
@@ -86,19 +154,26 @@ function LiftView({ side = 'left' }) {
 
       <div className={`${styles.timer} ${revealClass(3)}`}>
         <CountdownRing
+          key={`${attempt}-${phase === 'holding' || done ? 'hold' : phase === 'waiting' ? 'idle' : 'acquire'}`}
           seconds={HOLD_SECONDS}
           remaining={remaining}
-          running={running}
+          running={phase === 'holding' || phase === 'acquiring' || done}
+          complete={failed}
         />
-        <p className={styles.caption}>초 남았어요</p>
+        <p className={styles.caption} aria-live="polite">
+          {failed ? '측정하지 못했어요' : '초 남았어요'}
+        </p>
       </div>
 
       <Button
         className={`${styles.next} ${revealClass(3)}`}
-        disabled={!done}
-        onClick={() => navigate(`${ROUTES.MY_WALK}?state=${nextState}`)}
+        disabled={!done && !failed}
+        onClick={() => {
+          if (failed) retry();
+          else navigate(`${ROUTES.MY_WALK}?state=${nextState}`);
+        }}
       >
-        {nextLabel}
+        {failed ? '다시 측정' : nextLabel}
       </Button>
 
       <BottomActions>

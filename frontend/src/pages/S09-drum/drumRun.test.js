@@ -56,25 +56,26 @@ test('카운트다운 중 입력은 점수를 주지 않는다', () => {
   assert.equal(s.countdownElapsedMs, 0);
 });
 test('정확한 방향키와 노트 도착 시점이 일치할 때만 성공한다', () => {
-  assert.equal(hit(game, song, playing(), 'right', 2000).hits, 0);
-  assert.equal(hit(game, song, playing(), 'left', 1719).hits, 0);
-  assert.equal(hit(game, song, playing(), 'left', 1720).hits, 1);
-  assert.equal(hit(game, song, playing(), 'left', 2280).hits, 1);
-  assert.equal(hit(game, song, playing(), 'left', 2281).hits, 0);
+  const firstOnly = () => ({ ...playing(), notes: [{ id: 0, side: 'left', atMs: 2000, result: null }] });
+  assert.equal(hit(game, song, firstOnly(), 'right', 2000).hits, 0);
+  assert.equal(hit(game, song, firstOnly(), 'left', 1499).hits, 0);
+  assert.equal(hit(game, song, firstOnly(), 'left', 1500).hits, 1);
+  assert.equal(hit(game, song, firstOnly(), 'left', 2500).hits, 1);
+  assert.equal(hit(game, song, firstOnly(), 'left', 2501).hits, 0);
 });
 test('같은 노트는 중복 입력해도 한 번만 성공한다', () => {
   const s = hit(game, song, playing(), 'left', 2000);
   assert.equal(hit(game, song, s, 'left', 2010).hits, 1);
 });
 test('놓침은 감점이나 게임오버 없이 콤보만 0으로 바꾼다', () => {
-  const s = advance(game, song, hit(game, song, playing(), 'left', 2000), 3400);
+  const s = advance(game, song, hit(game, song, playing(), 'left', 2000), 3600);
   assert.equal(s.hits, 1);
   assert.equal(s.combo, 0);
   assert.equal(s.bestCombo, 1);
   assert.equal(s.phase, 'playing');
   assert.equal(viewState(s), 'miss');
   assert.equal(
-    advance(game, song, s, 3500).notes.filter((note) => note.result === 'miss')
+    advance(game, song, s, 3700).notes.filter((note) => note.result === 'miss')
       .length,
     1,
   );
