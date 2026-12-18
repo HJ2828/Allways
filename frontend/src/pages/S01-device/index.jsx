@@ -264,7 +264,10 @@ function DeviceDashboard({ data, state, setScreenState }) {
         {!disconnected && (
           <div className={styles.settingsRows}>
             {participant?.participantType !== 'visitor' && (
-              <Link className={styles.detailRow} to={ROUTES.CALIBRATION}>
+              <Link
+                className={styles.detailRow}
+                to={`${ROUTES.CALIBRATION}?mode=sensitivity`}
+              >
                 <span>감도 보정하기</span>
                 <Chevron />
               </Link>
