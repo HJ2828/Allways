@@ -101,7 +101,13 @@ function SensitivityView({
 }
 
 export default function CalibrationPage() {
-  return liveApiEnabled ? <LiveCalibration /> : <SensitivityPage />;
+  const [params] = useSearchParams();
+  const sensitivity = params.get('mode') === 'sensitivity';
+  return liveApiEnabled && !sensitivity ? (
+    <LiveCalibration />
+  ) : (
+    <SensitivityPage />
+  );
 }
 
 function SensitivityPage() {
@@ -148,7 +154,11 @@ function SensitivityPage() {
   );
   const showState = (state, replace = false) => {
     setSaveFailed(false);
-    setParams({ state }, { replace });
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set('state', state);
+      return next;
+    }, { replace });
   };
 
   const complete = async (value) => {
