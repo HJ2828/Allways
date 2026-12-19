@@ -303,8 +303,7 @@ function ComponentsPage() {
         title="어느 날과 비교할까요?"
       >
         <p className={styles.note}>
-          내용 자리입니다. 각 화면에서 채웁니다. 바깥을 누르거나 Esc를 누르면
-          닫힙니다.
+          위쪽 바를 아래로 당기거나, 바깥 영역을 클릭하거나, Esc를 누르면 닫힙니다.
         </p>
       </BottomSheet>
     </HeroGradient>

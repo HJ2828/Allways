@@ -137,17 +137,6 @@
 .header { position: sticky; top: 0; z-index: 2; background: var(--canvas); }
 .bottomAction { position: fixed; bottom: 0; left: 50%; right: auto; transform: translateX(-50%);
   width: min(100%,var(--screen-max-width)); padding: var(--spacing-md) var(--spacing-xl) var(--spacing-2xl); background: var(--canvas); }
-.draggableSheet [role="dialog"] { transform: translateY(var(--sheet-offset)); }
-.handleTarget {
-  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-  width: calc(var(--touch-target) * 2); height: var(--touch-target);
-  touch-action: none; user-select: none; cursor: grab;
-}
-.handleTarget:active { cursor: grabbing; }
-@media (prefers-reduced-motion: no-preference) {
-  .draggableSheet[data-dragging="false"] [role="dialog"] { transition: transform 160ms ease-out; }
-}
-
 /* 메뉴 > 알림 설정: 설정 줄(SettingsRow)이 자기 여백을 가지므로 카드 여백은 없앱니다. */
 .page .notificationCard {
   --color-bg-brand: var(--teal);
