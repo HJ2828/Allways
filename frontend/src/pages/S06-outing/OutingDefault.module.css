@@ -36,6 +36,7 @@
 .home h2 { font-size: var(--font-body-size); line-height: 24px; }
 .activity h2 { justify-content: space-between; line-height: 27px; }
 .accent, .summary { color: var(--thinq-accent); }
+.activity .accent[data-disconnected="true"] { color: var(--thinq-muted); }
 .activity dl { display: grid; grid-template-columns: 57% auto; padding-top: var(--spacing-sm); }
 .activity dt, .home small { color: var(--thinq-muted); font-size: var(--font-caption-size); font-weight: 400; }
 .activity dd { font-size: var(--font-title-line); line-height: 46px; font-weight: 600; }
