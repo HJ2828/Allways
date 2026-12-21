@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import Card from '../../components/Card.jsx';
 import heel from '../../assets/jiwonmarch-design/s08/report-heel.svg';
+import { getHeelStrikeRatio } from '../S03-walk/format.js';
 import RhythmDial from './RhythmDial.jsx';
 import styles from './GaitReport.module.css';
 
@@ -116,30 +117,30 @@ function RhythmChart({ slots, selectedHour, onSelect }) {
 }
 
 export default function GaitReport({ record, rhythm }) {
-  const { heelStrikePercent } = record;
+  const heelRatio = getHeelStrikeRatio(record.heelStrikePercent);
   const [rhythmHour, setRhythmHour] = useState(10);
   return (
     <div className={styles.sections}>
-      {(heelStrikePercent != null || rhythm.length > 0) && (
+      {(heelRatio || rhythm.length > 0) && (
         <section aria-labelledby="gait-title">
           <h2 id="gait-title">나의 걸음걸이</h2>
           <Card className={styles.card}>
-            {heelStrikePercent != null && (
+            {heelRatio && (
               <div className={styles.heel}>
                 <img src={heel} alt="" />
                 <div>
-                  <h3>뒤꿈치부터 닿는 걸음이 많아요</h3>
+                  <h3>뒤꿈치부터 닿는 걸음 {heelRatio.heel}%</h3>
+                  {heelRatio.majority && <p>뒤꿈치부터 닿는 걸음이 많아요</p>}
                   <div className={styles.ratio} aria-hidden="true">
-                    <span style={{ width: `${heelStrikePercent}%` }} />
+                    <span style={{ width: `${heelRatio.heel}%` }} />
                   </div>
                   <p>
-                    뒤꿈치 {heelStrikePercent}% · 그 외{' '}
-                    {Number((100 - heelStrikePercent).toFixed(1))}%
+                    뒤꿈치 {heelRatio.heel}% · 그 외 {heelRatio.other}%
                   </p>
                 </div>
               </div>
             )}
-            {heelStrikePercent != null && rhythm.length > 0 && <hr />}
+            {heelRatio && rhythm.length > 0 && <hr />}
             {rhythm.length > 0 && (
               <>
                 <RhythmDial

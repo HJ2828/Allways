@@ -30,6 +30,16 @@ export function formatNumber(value) {
   return value.toLocaleString('ko-KR');
 }
 
+export function getHeelStrikeRatio(percent) {
+  if (!Number.isFinite(percent) || percent < 0 || percent > 100) return null;
+  const tenths = Math.round(percent * 10);
+  return {
+    heel: tenths / 10,
+    other: (1000 - tenths) / 10,
+    majority: tenths > 500,
+  };
+}
+
 // 마지막 기록 시각 → '방금 전' / '5분 전' / '3시간 전' / '2일 전'
 export function formatTimeAgo(isoString, now = Date.now()) {
   const minutes = Math.floor((now - new Date(isoString).getTime()) / 60000);
