@@ -1,6 +1,7 @@
 import Card from '../../components/Card.jsx';
 import heelRegion from '../../assets/walk/heel-region.svg';
 import rhythmWave from '../../assets/walk/rhythm-wave.svg';
+import { getHeelStrikeRatio } from './format.js';
 import { useInView } from './useInView.js';
 import styles from './GaitRecordCard.module.css';
 
@@ -48,10 +49,7 @@ function GaitRecordCard({
   heelStrikePercent,
   stepIntervalVariationPercent,
 }) {
-  const otherPercent =
-    heelStrikePercent == null
-      ? null
-      : Number((100 - heelStrikePercent).toFixed(1));
+  const heelRatio = getHeelStrikeRatio(heelStrikePercent);
   // 그래프마다 화면에 들어오면 움직이기 시작합니다.
   // 화면 아래에 붙은 버튼과 하단 탭에 가려 있는 동안 끝나 버리지 않도록, 그 위로 올라와야 시작합니다.
   const [contactRef, contactShown] = useInView(0.6, HIDDEN_BOTTOM);
@@ -88,21 +86,24 @@ function GaitRecordCard({
       <div className={styles.heel}>
         <img src={heelRegion} alt="" aria-hidden="true" />
         <div className={styles.heelText}>
-          <p className={styles.heelTitle}>뒤꿈치부터 닿는 걸음이 많아요</p>
+          <p className={styles.heelTitle}>
+            뒤꿈치부터 닿는 걸음{heelRatio && ` ${heelRatio.heel}%`}
+          </p>
+          {heelRatio?.majority && <p className={styles.note}>뒤꿈치부터 닿는 걸음이 많아요</p>}
           {/* 뒤꿈치(빨강)는 왼쪽에서, 그 외(초록)는 오른쪽에서 차올라 가운데에서 만납니다. */}
           <span ref={shareRef} className={styles.share} aria-hidden="true">
             <span
               className={styles.shareHeel}
-              style={{ width: shareShown ? `${heelStrikePercent}%` : 0 }}
+              style={{ width: shareShown && heelRatio ? `${heelRatio.heel}%` : 0 }}
             />
             <span
               className={styles.shareOther}
-              style={{ width: shareShown ? `${otherPercent}%` : 0 }}
+              style={{ width: shareShown && heelRatio ? `${heelRatio.other}%` : 0 }}
             />
           </span>
           <p className={styles.note}>
-            뒤꿈치 {heelStrikePercent == null ? '—' : heelStrikePercent + '%'} ·
-            그 외 {otherPercent == null ? '—' : otherPercent + '%'}
+            뒤꿈치 {heelRatio ? `${heelRatio.heel}%` : '—'} ·
+            그 외 {heelRatio ? `${heelRatio.other}%` : '—'}
           </p>
         </div>
       </div>
