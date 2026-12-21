@@ -5,7 +5,7 @@ import Button from '../../components/Button.jsx';
 import styles from './ChangePage.module.css';
 
 // S-04d 비교할 날 선택 시트 (Figma "바텀시트 · 비교할 날 고르기")
-// onClose: 바깥·Esc로 닫을 때 / onConfirm(date): [이 날과 비교하기]를 눌렀을 때
+// onClose: 바깥·Esc·핸들 드래그로 닫을 때 / onConfirm(date): [이 날과 비교하기]를 눌렀을 때
 // S-04c에서 열 때: selectedDate = 지금 고른 날, includeToday = 목록 맨 위에 오늘 넣기,
 // isAvailable(date) = 고를 수 있는 날인지 (이전 날은 이후 날보다 앞이어야 합니다)
 function CompareDaySheet({

@@ -69,6 +69,7 @@ function FishingPage() {
   const [resumeOffer, setResumeOffer] = useState(() =>
     searchParams.has('state') ? null : loadFishingProgress(),
   );
+  const [resumeSheetDismissed, setResumeSheetDismissed] = useState(false);
 
   const goTo = (next) => {
     // 하단 탭이 새 주소로 다시 그려지기 전에 "게임" 탭이 갈 곳을 먼저 맞춤
@@ -132,7 +133,8 @@ function FishingPage() {
     <>
       {screen}
       <BottomSheet
-        open={Boolean(resumeOffer) && !isInProgress(state)}
+        open={Boolean(resumeOffer) && !resumeSheetDismissed && !isInProgress(state)}
+        onDragClose={() => setResumeSheetDismissed(true)}
         title="다시 할까요?"
       >
         <div className={styles.actions}>

@@ -29,6 +29,7 @@
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: var(--color-bg-canvas);
   outline: none;
+  translate: 0 var(--sheet-drag-offset, 0);
 }
 
 .handle {
@@ -37,6 +38,27 @@
   height: var(--sheet-handle-height);
   border-radius: var(--radius-2xs);
   background: var(--color-border-default);
+}
+
+.handle[data-draggable] {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.handle[data-draggable]::before {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--spacing-md));
+  inset-inline-start: 50%;
+  width: calc(var(--touch-target) * 2);
+  height: var(--touch-target);
+  translate: -50% 0;
+  content: '';
+}
+
+.sheet[data-dragging] .handle {
+  cursor: grabbing;
 }
 
 .title {
@@ -57,6 +79,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .sheet:not([data-dragging]) {
+    transition: translate 160ms ease-out;
+  }
+
   .slideIn .sheet {
     animation: slideUp var(--analysis-sheet-duration)
       cubic-bezier(0.22, 1, 0.36, 1) both;

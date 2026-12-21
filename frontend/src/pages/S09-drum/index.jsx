@@ -96,6 +96,7 @@ function DrumSession({ game }) {
     return { offer, initial: offer ? null : initialRun(game, params) };
   });
   const [resumeOffer, setResumeOffer] = useState(entry.offer);
+  const [resumeSheetDismissed, setResumeSheetDismissed] = useState(false);
   const initial = entry.initial;
   const song =
     game.songs.find(
@@ -148,12 +149,15 @@ function DrumSession({ game }) {
     try {
       const prepared = await prepareTrack(available);
       setActiveSong(prepared);
+      setResumeOffer(null);
       saveDrumRun(next);
       setGameResumePath(ROUTES.GAME_DRUM);
     } catch (error) {
       setRun(null);
-      saveDrumRun(null);
-      clearGameResumePath();
+      if (!resumeOffer) {
+        saveDrumRun(null);
+        clearGameResumePath();
+      }
       setAudioError(error.message);
     } finally {
       setLoading(false);
@@ -173,7 +177,11 @@ function DrumSession({ game }) {
         onChoose={start}
         onExit={exit}
       />
-      <BottomSheet open={Boolean(resumeOffer)} title="다시 할까요?">
+      <BottomSheet
+        open={Boolean(resumeOffer) && !resumeSheetDismissed}
+        onDragClose={loading ? null : () => setResumeSheetDismissed(true)}
+        title="다시 할까요?"
+      >
         <div className={styles.resumeActions}>
           <Button
             variant="secondary"

@@ -40,3 +40,4 @@ SCR-S04-HEEL-BAR(상위 SCR-S04-ANALYSIS): 뒤꿈치 74%·80% 막대의 높이�
 
 - SCR-S04-HOURLY-ACTIVITY (상위 SCR-S04-ANALYSIS): Figma `1423:14596` 및 시간대 컴포넌트의 24개 변형 수치를 반영한다. `hourlyActivity`의 `fromHour`, `walkMinutes`, `steps`를 막대와 선택 표에 함께 사용한다. 마우스 올리기·초점·클릭 시 수치를 갱신한다. Figma의 16–17시 예시는 12분·125걸음 / 23분·346걸음이다.
 - SCR-S04-DIALOG-MOTION (상위 SCR-S04-DATE-PAIR): 날짜 Dialog에만 공통 BottomSheet의 선택 기능 `slideIn`을 사용한다. 300ms 동안 화면 아래에서 올라오며 움직임 줄이기 설정에서는 즉시 표시한다. 두 날짜 선택 제한·해제·취소 동작은 유지한다.
+- SCR-S04-DATE-DISMISS (상위 SCR-S04-DATE-PAIR, S-04d): AI분석의 날짜 2개 선택과 변화 상세의 비교할 날 선택에서 회색 바를 64px 이상 아래로 당겨 놓으면 시트를 닫는다. 시트에서 고르던 날짜는 본문에 반영하지 않는다. 짧게 당겨 놓으면 시트가 제자리로 돌아온다. 확인 경로는 `/change?state=date-picker`와 `/change?state=S-04e-2&sheet=compare`다.

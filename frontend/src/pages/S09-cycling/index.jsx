@@ -59,6 +59,7 @@ function CyclingPage() {
   const [resumeOffer, setResumeOffer] = useState(() =>
     searchParams.has('state') ? null : loadCyclingProgress(),
   );
+  const [resumeSheetDismissed, setResumeSheetDismissed] = useState(false);
   // 처음 들어온 상태 (예시 판을 달리는 중으로 보여 줄지 정할 때)
   const [entryState] = useState(state);
 
@@ -155,7 +156,8 @@ function CyclingPage() {
     <>
       {renderScreen()}
       <BottomSheet
-        open={Boolean(resumeOffer) && !isInProgress(state)}
+        open={Boolean(resumeOffer) && !resumeSheetDismissed && !isInProgress(state)}
+        onDragClose={() => setResumeSheetDismissed(true)}
         title="다시 할까요?"
       >
         <div className={styles.actions}>
