@@ -30,6 +30,9 @@
   max-width: none;
   object-fit: contain;
 }
+.hero[data-charge-status='battery'] img {
+  filter: grayscale(1);
+}
 .summary {
   position: relative;
   height: 63px;

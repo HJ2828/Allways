@@ -15,6 +15,7 @@ import DemoRestartButton from './DemoRestartButton.jsx';
 import ArrivalNotification from './ArrivalNotification.jsx';
 import useOutingFlow from './useOutingFlow.js';
 import InsoleCharging from './InsoleCharging.jsx';
+import LiveInsoleActivity from './LiveInsoleActivity.jsx';
 import styles from './OutingDefault.module.css';
 
 function DeviceCard({ device, onOpen, onToggle, powerRevealKey }) {
@@ -87,7 +88,7 @@ function NotificationPullArea({ onPull, children }) {
     onDragStart={event => { if (start.current) event.preventDefault(); }}>{children}</div>;
 }
 
-function Home({ outing, flow, state }) {
+function Home({ outing, flow, state, activityOwner }) {
   const navigate = useNavigate();
   const { offer, showState } = flow;
   const noAction = state === 'arrival-no-action';
@@ -96,6 +97,10 @@ function Home({ outing, flow, state }) {
   const suggesting = state === 'suggestion';
   const returning = state === 'pre-arrival' || suggesting;
   const travelStatus = returning ? '귀가 중' : '외출 중';
+  const approvalStatus = state === 'pre-arrival' && {
+    approved: outing.approval.status,
+    cancelled: outing.approval.cancelledStatus,
+  }[offer];
   const alreadyCooling = flow.ac === 'ac-cooling';
   return <main className={arrived ? `${styles.home} ${styles.arrived}` : styles.home}>
     <div inert={suggesting}>
@@ -109,19 +114,24 @@ function Home({ outing, flow, state }) {
     <Card className={styles.activity}>
       <Button variant="ghost" className={styles.cardAction} aria-label={outing.insoleName + ' 오늘의 걸음'} onClick={() => navigate(ROUTES.WALK)} />
       <h2>{outing.insoleName} <Art file="right.svg" width={13} /></h2>
-      <p className={styles.accent}>● 연결됨
-        {arrived
-          ? !noAction && <> · {outing.arrival.routineStatus}</>
-          : <> · {travelStatus}</>}
-        {state === 'pre-arrival' && offer === 'approved' && <> · {outing.approval.status}</>}
-        {state === 'pre-arrival' && offer === 'cancelled' && <> · {outing.approval.cancelledStatus}</>}
-      </p>
-      <dl><div><dt>오늘 걸음</dt><dd>{outing.steps.toLocaleString('ko-KR')} <small>걸음</small></dd></div>
-        <div><dt>걸은 시간</dt><dd>{outing.walkMinutes} <small>분</small></dd></div></dl>
-      <p className={styles.summary}>{arrived
-        ? `평소보다 ${outing.suggestion.extraSteps.toLocaleString('ko-KR')}걸음 더 걸었어요.`
-        : `${returning ? '집으로 돌아가는 중' : '외출 활동 중'} · 분당 ${outing.stepsPerMinute}걸음`}</p>
-      {arrived && <Link className={styles.gaitChange} to={ROUTES.CHANGE}>{outing.arrival.gaitChange}</Link>}
+      {activityOwner ? <LiveInsoleActivity key={activityOwner} showReport={arrived} outingStatus={[
+        returning && travelStatus,
+        cooling && outing.arrival.routineStatus,
+        approvalStatus,
+      ]} /> : <>
+        <p className={styles.accent}>● 연결됨
+          {arrived
+            ? !noAction && <> · {outing.arrival.routineStatus}</>
+            : <> · {travelStatus}</>}
+          {approvalStatus && <> · {approvalStatus}</>}
+        </p>
+        <dl><div><dt>오늘 걸음</dt><dd>{outing.steps.toLocaleString('ko-KR')} <small>걸음</small></dd></div>
+          <div><dt>걸은 시간</dt><dd>{outing.walkMinutes} <small>분</small></dd></div></dl>
+        <p className={styles.summary}>{arrived
+          ? `평소보다 ${outing.suggestion.extraSteps.toLocaleString('ko-KR')}걸음 더 걸었어요.`
+          : `${returning ? '집으로 돌아가는 중' : '외출 활동 중'} · 분당 ${outing.stepsPerMinute}걸음`}</p>
+        {arrived && <Link className={styles.gaitChange} to={ROUTES.CHANGE}>{outing.arrival.gaitChange}</Link>}
+      </>}
     </Card>
     <section className={styles.routines}><h2><Button variant="ghost" className={styles.routineLink} onClick={() => flow.open(flow.routines)}>스마트 루틴 ›</Button></h2>
       <RoutineTiles flow={flow} />
@@ -142,7 +152,9 @@ function Home({ outing, flow, state }) {
     {suggesting && <OutingSheet className={styles.suggestion} title="ThinQ 맞춤 제안" onClose={flow.back}>
         <Button variant="ghost" className={styles.close} aria-label="닫기" onClick={flow.back}>×</Button>
         <h3>{alreadyCooling ? outing.notification.alreadyCooling[0] : <>도착 전에 에어컨을<br />켜 둘까요?</>}</h3>
-        <p>{alreadyCooling ? outing.notification.alreadyCooling[1] : `오늘 평소보다 ${outing.suggestion.extraSteps.toLocaleString('ko-KR')}걸음 더 걸으셨어요.`}</p>
+        {alreadyCooling
+          ? <p>{outing.notification.alreadyCooling[1]}</p>
+          : !activityOwner && <p>{`오늘 평소보다 ${outing.suggestion.extraSteps.toLocaleString('ko-KR')}걸음 더 걸으셨어요.`}</p>}
         <Card className={styles.offer}>
           <small>거실</small><strong>에어컨</strong><span>현재 상태 · {flow.ac === 'ac-cooling' ? '냉방 중' : '꺼짐'}</span>
           <b>{alreadyCooling ? '현재 설정' : '실행 설정'} · 냉방 {outing.suggestion.temperature}°C</b>
@@ -161,12 +173,12 @@ function Home({ outing, flow, state }) {
   </main>;
 }
 
-export default function OutingDefault({ outing }) {
-  const flow = useOutingFlow(outing);
+export default function OutingDefault({ outing, activityOwner }) {
+  const flow = useOutingFlow(outing, Boolean(activityOwner));
   const { key: screenKey } = useLocation();
   const [recalledOn, setRecalledOn] = useState(null);
   if (flow.state === 'insole-charging') {
-    return <div className={styles.outing}><InsoleCharging charging={outing.charging} onBack={() => {
+    return <div className={styles.outing}><InsoleCharging charging={outing.charging} live={Boolean(activityOwner)} onBack={() => {
       if (flow.parent === 'devices') flow.back();
       else flow.open('devices');
     }} /></div>;
@@ -177,7 +189,8 @@ export default function OutingDefault({ outing }) {
   </div>;
   const popup = flow.state === 'unavailable';
   const canRecall = !popup && !flow.state.startsWith('notifications-') &&
-    (flow.state === 'default' || (flow.hasNotification && !['muted', 'arrived-after-mute'].includes(flow.offer)));
+    ((!activityOwner && flow.state === 'default') ||
+      (flow.hasNotification && !['muted', 'arrived-after-mute'].includes(flow.offer)));
   const automatic = flow.state === 'pre-arrival' && flow.offer === 'new' && flow.unread;
   const detail = notificationDetail(flow, outing.notification);
   function pullNotification() {
@@ -198,7 +211,7 @@ export default function OutingDefault({ outing }) {
   const underlying = sheet ? flow.parent : screen;
   let content;
   if (['devices', 'care', 'menu', 'notification-settings'].includes(underlying)) {
-    content = <OutingTabs screen={underlying} outing={outing} flow={flow} />;
+    content = <OutingTabs key={activityOwner} screen={underlying} outing={outing} flow={flow} live={Boolean(activityOwner)} />;
   } else if (screen.startsWith('notifications-')) {
     content = <Notifications notification={outing.notification} detail={detail} flow={flow} />;
   } else if (screen.startsWith('routines-')) {
@@ -210,7 +223,7 @@ export default function OutingDefault({ outing }) {
       onBack={() => flow.showState(flow.home)} onCancel={() => flow.showState('pre-arrival', 'cancelled')} onHome={flow.finishDemo} />;
   } else {
     const home = screen === 'suggestion' ? screen : flow.home;
-    content = <Home state={home} flow={flow} outing={outing} />;
+    content = <Home state={home} flow={flow} outing={outing} activityOwner={activityOwner} />;
   }
   return <NotificationPullArea onPull={canRecall ? pullNotification : undefined}>
     <div inert={popup || sheet}>{content}</div>

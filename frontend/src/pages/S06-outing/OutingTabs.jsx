@@ -4,6 +4,7 @@ import Card from '../../components/Card.jsx';
 import Button from '../../components/Button.jsx';
 import SettingsRow from '../../components/SettingsRow.jsx';
 import { Art, OutingNav, PageTitle } from './OutingControls.jsx';
+import useTodayActivity from './useTodayActivity.js';
 import styles from './OutingViews.module.css';
 
 function MenuRows({ rows, flow }) {
@@ -38,7 +39,12 @@ function Devices({ outing, flow }) {
   </>;
 }
 
-function Care({ outing, flow }) {
+function Care({ outing, flow, live }) {
+  const { record, notice, observation, reportNotice } = useTodayActivity(live);
+  const steps = live ? record?.steps : outing.steps;
+  const walkMinutes = live ? record?.walkMinutes : outing.walkMinutes;
+  const gaitTitle = live ? observation : outing.care.gaitChange;
+  const message = notice ?? reportNotice;
   return <>
     <h2 className={styles.subheading}>우리집 제품 케어</h2>
     <Button variant="ghost" className={styles.careIntro} onClick={() => flow.open('unavailable')}>
@@ -47,9 +53,13 @@ function Care({ outing, flow }) {
     <h2 className={styles.groupTitle}>{outing.insoleName}</h2>
     <Card className={styles.careReport}>
       <Link to={ROUTES.SUMMARY}><strong>오늘의 활동</strong>
-        <div className={styles.numbers}><b>{outing.steps.toLocaleString('ko-KR')} <small>걸음</small></b>
-          <b>{outing.walkMinutes}<small> 분</small></b></div></Link>
-      <Link to={ROUTES.CHANGE}><b>{outing.care.gaitChange}</b><small>오늘의 보행 변화를 확인해 보세요.</small></Link>
+        <div className={styles.numbers}>
+          <b>{steps == null ? '—' : <>{steps.toLocaleString('ko-KR')} <small>걸음</small></>}</b>
+          <b>{walkMinutes == null ? '—' : <>{walkMinutes}<small> 분</small></>}</b>
+        </div>
+      </Link>
+      {live && message && <p role="status">{message}</p>}
+      {gaitTitle && <Link to={ROUTES.CHANGE}><b>{gaitTitle}</b><small>오늘의 보행 변화를 확인해 보세요.</small></Link>}
       <Link className={styles.reportLink} to={ROUTES.SUMMARY}>활동 리포트 보기 ›</Link>
     </Card>
     <h2 className={styles.groupTitle}>제품 관리 서비스</h2>
@@ -81,11 +91,11 @@ function NotificationSettings({ flow }) {
 }
 
 const titles = { devices: '디바이스', care: '케어', menu: '메뉴', 'notification-settings': '알림 설정' };
-export default function OutingTabs({ screen, outing, flow }) {
+export default function OutingTabs({ screen, outing, flow, live }) {
   return <main className={styles.page}>
     <PageTitle back={screen === 'notification-settings' ? flow.back : undefined}>{titles[screen]}</PageTitle>
     {screen === 'devices' && <Devices outing={outing} flow={flow} />}
-    {screen === 'care' && <Care outing={outing} flow={flow} />}
+    {screen === 'care' && <Care outing={outing} flow={flow} live={live} />}
     {screen === 'menu' && <Menu flow={flow} />}
     {screen === 'notification-settings' && <NotificationSettings flow={flow} />}
     <OutingNav active={screen === 'notification-settings' ? 'menu' : screen} flow={flow} />

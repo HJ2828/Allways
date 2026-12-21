@@ -55,7 +55,7 @@ function nextReturnOffer() {
   return localStorage.getItem(preferenceKey) === 'false' ? 'suppressed' : 'new';
 }
 
-export default function useOutingFlow(outing) {
+export default function useOutingFlow(outing, manualReturn) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -66,7 +66,7 @@ export default function useOutingFlow(outing) {
   const obsolete = Boolean(entryId && generation && generation !== location.state?.generation);
   const outingId = obsolete ? sessionStorage.getItem(activeIdKey) ?? generation : entryId;
   const requested = obsolete ? 'default' : params.get('state') ?? 'default';
-  const initialOffer = previews[requested] ?? 'outside';
+  const initialOffer = manualReturn ? 'outside' : previews[requested] ?? 'outside';
   const saved = (outingId && sessionStorage.getItem(storageKey(outingId))) ?? initialOffer;
   const deadline = outingId ? Number(sessionStorage.getItem(deadlineKey(outingId))) : 0;
   const arrivalAt = outingId ? Number(sessionStorage.getItem(arrivalTimeKey(outingId))) : 0;
@@ -189,7 +189,7 @@ export default function useOutingFlow(outing) {
   }, [outingId, outing.suggestion.minutesToArrival]);
 
   useEffect(() => {
-    if (!outingId || state !== 'default') return;
+    if (manualReturn || !outingId || state !== 'default') return;
     const timer = window.setTimeout(() => {
       saveOffer(outingId, nextReturnOffer());
       const next = new URLSearchParams(params);
@@ -197,7 +197,7 @@ export default function useOutingFlow(outing) {
       setParams(next, { replace: true, state: location.state });
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [outingId, state, params, setParams, location.state]);
+  }, [manualReturn, outingId, state, params, setParams, location.state]);
 
   function showState(screen, decision, replace = true, id = outingId ?? newOutingId()) {
     const stored = sessionStorage.getItem(storageKey(id)) ?? offer;
