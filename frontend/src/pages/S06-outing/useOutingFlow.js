@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 const storageKey = id => `allways.outing.offer.${id}`;
 const readKey = id => `allways.outing.notification-read.${id}`;
+const bannerSeenKey = id => `allways.outing.banner-seen.${id}`;
 const deadlineKey = id => `allways.outing.next-event.${id}`;
 const arrivalTimeKey = id => `allways.outing.arrival-at.${id}`;
 const offerChanged = id => `allways-outing-changed-${id}`;
@@ -55,18 +56,19 @@ function nextReturnOffer() {
   return localStorage.getItem(preferenceKey) === 'false' ? 'suppressed' : 'new';
 }
 
-export default function useOutingFlow(outing, manualReturn) {
+export default function useOutingFlow(outing, live) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
   const [clock, setClock] = useState(Date.now);
+  const [bannerOutingId, setBannerOutingId] = useState(null);
   const [, refresh] = useReducer(value => value + 1, 0);
   const generation = sessionStorage.getItem(generationKey);
   const entryId = location.state?.outingId;
   const obsolete = Boolean(entryId && generation && generation !== location.state?.generation);
   const outingId = obsolete ? sessionStorage.getItem(activeIdKey) ?? generation : entryId;
   const requested = obsolete ? 'default' : params.get('state') ?? 'default';
-  const initialOffer = manualReturn ? 'outside' : previews[requested] ?? 'outside';
+  const initialOffer = live ? 'outside' : previews[requested] ?? 'outside';
   const saved = (outingId && sessionStorage.getItem(storageKey(outingId))) ?? initialOffer;
   const deadline = outingId ? Number(sessionStorage.getItem(deadlineKey(outingId))) : 0;
   const arrivalAt = outingId ? Number(sessionStorage.getItem(arrivalTimeKey(outingId))) : 0;
@@ -79,13 +81,14 @@ export default function useOutingFlow(outing, manualReturn) {
   const running = offer === 'running' || offer === 'quick-return';
   const powerRevealKey = offer === 'quick-return' && outingId
     ? `allways.outing.power-revealed.${outingId}` : null;
-  const hasNotification = !['outside', 'suppressed', 'arrived-suppressed'].includes(offer);
+  const hasNotification = !['outside', 'offer-suppressed', 'suppressed', 'arrived-suppressed'].includes(offer);
   const storedRead = outingId && sessionStorage.getItem(readKey(outingId));
-  const unread = hasNotification && (storedRead == null ? ['new', 'deferred'].includes(offer) : storedRead === 'false');
+  const unread = hasNotification && (storedRead == null ? ['offered', 'new', 'deferred'].includes(offer) : storedRead === 'false');
   let inbox = 'notifications-offer';
   if (!hasNotification) inbox = 'notifications-empty';
   else if (running || offer === 'approved' || offer === 'arrived') inbox = 'notifications-approved';
-  const home = arrivals[offer] ?? (offer === 'outside' ? 'default' : 'pre-arrival');
+  const beforeReturn = ['outside', 'offered', 'offer-suppressed'].includes(offer);
+  const home = arrivals[offer] ?? (beforeReturn ? 'default' : 'pre-arrival');
   const routineExecuted = running || offer === 'arrived';
   function powerKey(device) {
     const phase = device.afterArrival && routineExecuted ? 'after-cooling' : 'initial';
@@ -125,6 +128,13 @@ export default function useOutingFlow(outing, manualReturn) {
   const state = current(requested);
   const trail = obsolete ? [] : location.state?.trail ?? [];
   const parent = current(trail.at(-1) ?? home);
+  const suggestionsEnabled = localStorage.getItem(preferenceKey) !== 'false';
+  const bannerActive = bannerOutingId === outingId && suggestionsEnabled && (
+    (state === 'default' && offer === 'offered') ||
+    (state === 'pre-arrival' && offer === 'new')
+  );
+  // Keep the shown marker when leaving home so a tab switch cannot replay the banner.
+  if (bannerOutingId && !bannerActive) setBannerOutingId(null);
 
   useEffect(() => {
     if (outingId && !obsolete && state === requested) return;
@@ -171,7 +181,7 @@ export default function useOutingFlow(outing, manualReturn) {
         refresh();
         return;
       }
-      if (phase === 'outside') return;
+      if (['outside', 'offered', 'offer-suppressed'].includes(phase)) return;
       const waits = [60000 - Math.max(0, now - stamp) % 60000];
       if (arrival && arrivalOutcomes[phase]) waits.push(arrival - now);
       if (due && timedTransitions[phase]) waits.push(due - now);
@@ -189,7 +199,7 @@ export default function useOutingFlow(outing, manualReturn) {
   }, [outingId, outing.suggestion.minutesToArrival]);
 
   useEffect(() => {
-    if (manualReturn || !outingId || state !== 'default') return;
+    if (live || !outingId || state !== 'default') return;
     const timer = window.setTimeout(() => {
       saveOffer(outingId, nextReturnOffer());
       const next = new URLSearchParams(params);
@@ -197,15 +207,33 @@ export default function useOutingFlow(outing, manualReturn) {
       setParams(next, { replace: true, state: location.state });
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [manualReturn, outingId, state, params, setParams, location.state]);
+  }, [live, outingId, state, params, setParams, location.state]);
+
+  useEffect(() => {
+    if (!live || !outingId || sessionStorage.getItem(bannerSeenKey(outingId))) return;
+    const atEntry = state === 'default' && offer === 'outside';
+    if (!atEntry && !(state === 'pre-arrival' && offer === 'new' && unread)) return;
+
+    const timer = window.setTimeout(() => {
+      if (sessionStorage.getItem(storageKey(outingId)) !== offer ||
+          sessionStorage.getItem(bannerSeenKey(outingId))) return;
+      const enabled = nextReturnOffer() !== 'suppressed';
+      if (atEntry) saveOffer(outingId, enabled ? 'offered' : 'offer-suppressed');
+      if (enabled) {
+        sessionStorage.setItem(bannerSeenKey(outingId), 'true');
+        setBannerOutingId(outingId);
+      } else refresh();
+    }, atEntry ? 1000 : 0);
+    return () => window.clearTimeout(timer);
+  }, [live, offer, outingId, state, unread]);
 
   function showState(screen, decision, replace = true, id = outingId ?? newOutingId()) {
     const stored = sessionStorage.getItem(storageKey(id)) ?? offer;
     const nextEvent = timedEvent(stored, Number(sessionStorage.getItem(deadlineKey(id))), Number(sessionStorage.getItem(arrivalTimeKey(id))));
     if (nextEvent) saveOffer(id, nextEvent.offer, nextEvent.at);
     const latest = nextEvent?.offer ?? stored;
-    if ((decision === 'approved' || decision === 'deferred' || decision === 'muted') &&
-        !['new', 'deferred'].includes(latest)) { refresh(); return; }
+    const pending = ['new', 'deferred'].includes(latest) || (latest === 'offered' && decision === 'deferred');
+    if (['approved', 'deferred', 'muted'].includes(decision) && !pending) { refresh(); return; }
     if ((decision === 'running' || decision === 'quick-return') && latest !== 'approved') { refresh(); return; }
     if (decision === 'approved' && cooling) { refresh(); return; }
     // 실행 시각을 넘긴 예약은 오래 열린 화면에서도 취소할 수 없습니다.
@@ -241,11 +269,13 @@ export default function useOutingFlow(outing, manualReturn) {
   }
   // 메뉴 > 알림 설정의 귀가 제안 알림 토글. 다시 켜면 다음 귀가부터 제안이 옵니다.
   // 끌 때 아직 답하지 않은 제안이 와 있으면 '이런 제안 받지 않기'와 같이 그 제안도 끕니다.
-  const suggestionsEnabled = localStorage.getItem(preferenceKey) !== 'false';
   function setSuggestionsEnabled(value) {
     localStorage.setItem(preferenceKey, String(value));
     const pending = outingId && sessionStorage.getItem(storageKey(outingId));
-    if (!value && ['new', 'deferred'].includes(pending)) saveOffer(outingId, 'muted');
+    if (!value) {
+      if (live && ['outside', 'offered'].includes(pending)) saveOffer(outingId, 'offer-suppressed');
+      else if (['new', 'deferred'].includes(pending)) saveOffer(outingId, 'muted');
+    }
     refresh();
   }
   function optOut() {
@@ -263,10 +293,20 @@ export default function useOutingFlow(outing, manualReturn) {
   }
   function finishDemo() { showState('pre-arrival', 'quick-return'); }
   function executeCooling() { if (offer === 'approved') showState('pre-arrival', 'running'); }
-  function beginReturn() { showState('pre-arrival', nextReturnOffer()); }
+  function beginReturn() {
+    const decision = offer === 'offer-suppressed' ? 'suppressed' : nextReturnOffer();
+    if (offer === 'offered' && decision === 'new') setBannerOutingId(outingId);
+    showState('pre-arrival', decision);
+  }
+  function dismissBanner() {
+    setBannerOutingId(null);
+    if (state === 'pre-arrival' && offer === 'new') showState('pre-arrival', 'deferred');
+  }
 
   return { state, offer, home, ac, notificationTime, minutesToArrival, devices, togglePower, routines, parent, running, powerRevealKey, showState, open, back,
     beginReturn, optOut, suggestionsEnabled, setSuggestionsEnabled, executeCooling, finishDemo, restartDemo, hasNotification,
+    automaticBanner: live ? bannerActive : state === 'pre-arrival' && offer === 'new' && unread,
+    dismissBanner,
     inbox, unread, openInbox, markRead, openNotificationAction,
     unreadOnly: Boolean(location.state?.unreadOnly), setUnreadOnly };
 }

@@ -88,7 +88,7 @@ function NotificationPullArea({ onPull, children }) {
     onDragStart={event => { if (start.current) event.preventDefault(); }}>{children}</div>;
 }
 
-function Home({ outing, flow, state, activityOwner }) {
+function Home({ outing, flow, state, activityOwner, onReturnMode }) {
   const navigate = useNavigate();
   const { offer, showState } = flow;
   const noAction = state === 'arrival-no-action';
@@ -134,7 +134,7 @@ function Home({ outing, flow, state, activityOwner }) {
       </>}
     </Card>
     <section className={styles.routines}><h2><Button variant="ghost" className={styles.routineLink} onClick={() => flow.open(flow.routines)}>스마트 루틴 ›</Button></h2>
-      <RoutineTiles flow={flow} />
+      <RoutineTiles flow={flow} onReturnMode={onReturnMode} />
     </section>
     <section className={styles.devices}><h2>즐겨 찾는 제품</h2>
       <ul className={styles.grid}>{flow.devices.map(device =>
@@ -191,15 +191,19 @@ export default function OutingDefault({ outing, activityOwner }) {
   const canRecall = !popup && !flow.state.startsWith('notifications-') &&
     ((!activityOwner && flow.state === 'default') ||
       (flow.hasNotification && !['muted', 'arrived-after-mute'].includes(flow.offer)));
-  const automatic = flow.state === 'pre-arrival' && flow.offer === 'new' && flow.unread;
+  const automatic = flow.automaticBanner;
   const detail = notificationDetail(flow, outing.notification);
   function pullNotification() {
-    if (flow.state === 'default') flow.beginReturn();
+    if (!activityOwner && flow.state === 'default') flow.beginReturn();
     else setRecalledOn(screenKey);
+  }
+  function selectReturnMode() {
+    if (flow.home === 'default') flow.beginReturn();
+    else if (canRecall) setRecalledOn(screenKey);
   }
   function dismissBanner() {
     setRecalledOn(null);
-    if (automatic) flow.showState('pre-arrival', 'deferred');
+    if (automatic) flow.dismissBanner();
   }
   function openBanner() {
     setRecalledOn(null);
@@ -215,7 +219,7 @@ export default function OutingDefault({ outing, activityOwner }) {
   } else if (screen.startsWith('notifications-')) {
     content = <Notifications notification={outing.notification} detail={detail} flow={flow} />;
   } else if (screen.startsWith('routines-')) {
-    content = <Routines outing={outing} flow={flow} />;
+    content = <Routines outing={outing} flow={flow} onReturnMode={selectReturnMode} />;
   } else if (screen === 'reservation') {
     content = <Reservation outing={outing} flow={flow} />;
   } else if (screen === 'approved') {
@@ -223,7 +227,7 @@ export default function OutingDefault({ outing, activityOwner }) {
       onBack={() => flow.showState(flow.home)} onCancel={() => flow.showState('pre-arrival', 'cancelled')} onHome={flow.finishDemo} />;
   } else {
     const home = screen === 'suggestion' ? screen : flow.home;
-    content = <Home state={home} flow={flow} outing={outing} activityOwner={activityOwner} />;
+    content = <Home state={home} flow={flow} outing={outing} activityOwner={activityOwner} onReturnMode={selectReturnMode} />;
   }
   return <NotificationPullArea onPull={canRecall ? pullNotification : undefined}>
     <div inert={popup || sheet}>{content}</div>
