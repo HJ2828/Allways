@@ -27,11 +27,11 @@ export function AirConditionerSheet({ outing, flow }) {
   </OutingSheet>;
 }
 
-export function Routines({ outing, flow }) {
+export function Routines({ outing, flow, onReturnMode }) {
   const scheduled = flow.offer === 'approved';
   return <main className={styles.page}>
     <PageTitle back={flow.back}>스마트 루틴</PageTitle>
-    <h2 className={styles.subheading}>나의 루틴</h2><RoutineTiles flow={flow} />
+    <h2 className={styles.subheading}>나의 루틴</h2><RoutineTiles flow={flow} onReturnMode={onReturnMode} />
     <h2 className={styles.bookingHeading}>이번 귀가 예약</h2>
     {scheduled ? <Card className={styles.booking}>
       <div className={styles.bookingDevice}>

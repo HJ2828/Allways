@@ -29,13 +29,12 @@ export function OutingNav({ active, flow }) {
   </nav>;
 }
 
-export function RoutineTiles({ flow }) {
+export function RoutineTiles({ flow, onReturnMode }) {
   return <div className={styles.tiles}>
     <Button variant="ghost" onClick={() => flow.open('unavailable')}>
       <span><Art file="away.svg" width={13} /></span>외출 모드
     </Button>
-    <Button variant="ghost" onClick={() => flow.state === 'default'
-      ? flow.beginReturn() : flow.open('unavailable')}>
+    <Button variant="ghost" onClick={onReturnMode}>
       <span><Art file="routine-home.svg" width={13} /></span>귀가 모드
     </Button>
   </div>;
